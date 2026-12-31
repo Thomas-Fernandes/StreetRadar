@@ -1,7 +1,7 @@
 # Runbook — a provider asks us to stop, or someone is mirroring the tiles
 
 Two separate situations. The first is urgent and fully automated. The second is
-housekeeping that should be done once, in advance.
+mostly handled already.
 
 ---
 
@@ -52,96 +52,29 @@ What the switch covers, verified in a browser both ways:
 
 5. The stored data is a separate decision from serving it. Disabling the
    provider stops the site requesting the tiles, but they stay on R2 and remain
-   publicly downloadable. If the request was to remove the data, delete both the
-   original archive and its chunks (`c/<archive id>/`) from the bucket, then
-   purge `tiles.streetradar.app` from the Cloudflare cache. Without the purge,
+   publicly downloadable. If the request was to remove the data, delete the
+   archive's chunks (`c/<archive id>/`) from the bucket, then purge `tiles.streetradar.app` from the Cloudflare cache. Without the purge,
    Cloudflare can keep serving the chunks for up to a year.
 
 ---
 
-## 2. Restricting the public tile download
+## 2. Someone is mirroring the tiles
 
-Current state, measured 2026-08-10:
+The original archives are no longer on R2. The site reads chunks from
+`tiles.streetradar.app`, and a WAF rule blocks every other request to that host.
+`RUNBOOK-tiles.md` describes the rule and how to change it.
 
-| File                    | Size            | Last modified |
-| ----------------------- | --------------- | ------------- |
-| `tiles.pmtiles` (Apple) | 6,221,493,285 B | 2025-06-28    |
-| `naver.pmtiles`         | 9,252,567,760 B | 2025-09-16    |
-| `ja360.pmtiles`         | 884,115,233 B   | 2025-09-14    |
-| **total**               | **16.36 GB**    |               |
+What that does and does not do:
 
-`tiles.streetradar.app` is an R2 custom domain with no protection whatsoever:
+- Other websites cannot embed the tiles: a browser sends their own `Origin`, and
+  the rule blocks it.
+- It bounds what a mirror can cost us, since repeated reads come from the cache.
+- It does **not** stop someone determined. `Origin` is one `-H` flag away from
+  forged, and all 1,951 chunks can then be downloaded. The map has to be able to
+  read them, so nothing at the edge fully prevents that.
+- There is no per-IP rate limit. Fast browsing reached 1,937 requests in 10
+  seconds on a 4K screen, so a useful limit would block real visitors.
 
-- an anonymous range request with no `Referer` returns `206`
-- any `Referer` value is accepted
-- **the CORS policy is `access-control-allow-origin: *`**, so any website can
-  embed these tiles in a visitor's browser
-
-None of this can be fixed from the codebase — the map has to be able to fetch
-the tiles, so every real control is edge or bucket configuration. The three
-below are ranked by how much they actually accomplish.
-
-### 2a. Tighten the R2 CORS policy — do this one
-
-R2 → the bucket behind `tiles.streetradar.app` → Settings → CORS policy:
-
-```json
-[
-    {
-        "AllowedOrigins": ["https://streetradar.app"],
-        "AllowedMethods": ["GET", "HEAD"],
-        "AllowedHeaders": ["range"],
-        "ExposeHeaders": ["Content-Range", "Content-Length", "ETag"],
-        "MaxAgeSeconds": 3600
-    }
-]
-```
-
-This is the only control in this list that is genuinely enforced rather than
-advisory: the _browser_ refuses to hand the response to a page from another
-origin. It stops third-party sites building on our bandwidth. It does not stop
-`curl`, and it is not meant to.
-
-Check afterwards that the map still works — `MaxAgeSeconds` means a stale
-preflight can be cached for an hour, so test in a fresh private window.
-
-### 2b. Turn off the R2 public development URL
-
-R2 → bucket → Settings → Public Development URL must be **disabled**. If a
-`pub-<hash>.r2.dev` URL is live, it bypasses the custom domain entirely and
-every rule below is decorative. Worth checking even though nothing references
-it — it is a one-click setting that is easy to have left on.
-
-### 2c. Cache the tiles and block everything else
-
-See `RUNBOOK-tiles.md`. It bounds what someone can cost us, by serving tiles from
-Cloudflare's cache. It does not stop a determined mirror from downloading the
-chunks.
-
-An earlier version of this section recommended a per-IP rate limit, based on 26
-requests per map session. Later measurements reached 1,937 requests in 10
-seconds on a 4K screen, so a useful limit would block real visitors.
-
-### What not to bother with
-
-A WAF rule matching on `Referer` or `Origin`. It reads as protection but is one
-`-H` flag away from useless, and it breaks the moment a browser omits the header
-for a legitimate reason. The rule in 2c does check `Origin`, but only to protect
-the cache, not to identify visitors.
-
-### Access needed
-
-None of the above can be applied with the Cloudflare OAuth token wrangler
-currently holds — it grants `zone (read)`, and these need bucket-level R2 write
-plus zone rules edit. Either do it in the dashboard, or issue an API token with
-**R2: Edit** and **Zone → Rules: Edit** scoped to this zone.
-
----
-
-## 3. Also outstanding
-
-`www.streetradar.app` returns **HTTP 526**. There is no `www` DNS record in the
-zone, so it resolves through a wildcard, reaches Vercel, which holds no
-certificate for that name, and Cloudflare in Full (strict) rejects it. Fix by
-adding `www.streetradar.app` as a domain in the Vercel project — Vercel issues
-the certificate and can redirect it to the apex.
+The bucket's Public Development URL (`pub-<hash>.r2.dev`) must stay **disabled**
+in R2 → bucket → Settings. If it is on, it bypasses the cache and the WAF rule
+entirely.
