@@ -24,6 +24,10 @@ headers, so varying any of them forces a new R2 read every time. The Free plan
 cannot change that. The WAF rule refuses those requests before they reach the
 cache. Forging the allowed `Origin` gains nothing: it leads to the cached copy.
 
+Only `GET` is allowed, because Cloudflare never caches `HEAD` or `OPTIONS` here
+and each one reaches R2. Browsers do not need them: since Chrome 99, Firefox 117
+and Safari 16, a simple `Range` request is sent without a preflight.
+
 There is no rate limit on purpose. Fast browsing on a 4K screen was measured at
 1,937 requests in 10 seconds, so a limit low enough to matter would block real
 visitors.
@@ -63,7 +67,7 @@ original archives, which the site uses until the new front end is live.
         cf rulesets create --zone streetradar.app --body "$(cat cloudflare/tiles-waf.json)"
 
 6.  Check it. The command from step 3 must still return `206`. Each of these must
-    return `403`: the same command with `?x=1` added to the URL, with another
+    return `403`: the same command with `-I` added, with `?x=1` added to the URL, with another
     `Origin`, with `-H 'X-Forwarded-Host: x'` added, and for `/tiles.pmtiles`.
 
 `cf rulesets create` fails if the zone already has a rule of the same type. Add
