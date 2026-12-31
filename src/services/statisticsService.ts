@@ -216,12 +216,4 @@ export class StatisticsService {
             .toString()
             .replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
     }
-
-    /**
-     * Clears the cache to force recalculation on next request
-     */
-    static clearCache(): void {
-        this.cachedStatistics = null;
-        this.coverageData = null;
-    }
 }
