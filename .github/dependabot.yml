@@ -1,0 +1,18 @@
+# Security fixes only: the limit of 0 turns off routine version bumps, and does
+# not apply to security updates.
+#
+# Fixes are grouped because CI fails while any critical flaw remains. With two of
+# them in separate pull requests, each would be blocked by the other. Major
+# versions stay separate, since they are the most likely to break the build.
+version: 2
+updates:
+    - package-ecosystem: npm
+      directory: /
+      schedule:
+          interval: weekly
+      open-pull-requests-limit: 0
+      groups:
+          security-fixes:
+              applies-to: security-updates
+              patterns: ['*']
+              update-types: [minor, patch]
