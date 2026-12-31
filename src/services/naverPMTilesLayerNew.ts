@@ -10,7 +10,6 @@ import * as L from 'leaflet';
 import { PMTiles } from 'pmtiles';
 import { ChunkedSource } from './chunkedSource';
 import { TILE_ARCHIVES } from './tileArchives';
-import { NaverPMTilesService } from './naverPMTilesService';
 
 export type NaverPMTilesLayerOptions = L.TileLayerOptions;
 
@@ -132,7 +131,6 @@ export function createNaverPMTilesLayer(options?: NaverPMTilesLayerOptions): Nav
         maxZoom: 19,
         opacity: 0.9,
         pane: 'overlayPane',
-        attribution: NaverPMTilesService.getAttribution(),
         ...options,
     });
 }

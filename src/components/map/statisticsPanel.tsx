@@ -7,7 +7,7 @@
 
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StatisticsService } from '../../services/statisticsService';
 import CoverageChart from '../charts/CoverageChart';
 import CoverageChartWithControls from '../charts/CoverageChartWithControls';

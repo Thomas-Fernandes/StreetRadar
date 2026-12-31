@@ -28,12 +28,12 @@ The application is available at **[streetradar.app](https://streetradar.app)**
 
 ## 🛠️ Technology Stack
 
-- **Frontend**: React 19 + Next.js 15 (App Router)
-- **Mapping**: Leaflet.js with React-Leaflet
+- **Frontend**: React 19 + Next.js 16 (App Router)
+- **Mapping**: Leaflet.js
 - **Styling**: Tailwind CSS with custom design system
 - **Analytics**: Duckdb on another repo
 - **Charts**: Chart.js with react-chartjs-2
-- **Geospatial**: Vector tiles (MVT) processing with PBF (PMTiles)
+- **Geospatial**: PMTiles archives, served from Cloudflare R2
 
 ## 📦 Project Architecture
 
@@ -47,15 +47,15 @@ streetradar/
 │   ├── components/           # React components
 │   │   ├── map/              # Map-specific components
 │   │   ├── charts/           # Data visualization components
-│   │   └── ui/               # Reusable UI components
+│   │   ├── layout/           # Site header and footer
+│   │   └── seo/              # Structured data
 │   ├── services/             # Provider logic and APIs
 │   │   ├── streetViewService.ts      # Provider tile URLs
 │   │   ├── panoramaService.ts        # Panorama detection
 │   │   └── appleLookAroundService.ts # Apple-specific logic
 │   ├── hooks/                # Custom React hooks
 │   ├── lib/                  # Utilities and configurations
-│   ├── styles/               # Global styles and themes
-│   └── types/                # TypeScript definitions
+│   └── styles/               # Global styles and themes
 ├── public/
 │   ├── images/               # Static assets and provider logos
 │   └── data/                 # Geospatial data files
@@ -65,7 +65,7 @@ streetradar/
 
 ### Prerequisites
 
-- **Node.js** 18+ and npm
+- **Node.js** 22+ and npm
 
 ### Installation
 

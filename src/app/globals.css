@@ -103,18 +103,8 @@ a {
         font-size: 40px;
     }
 
-    .subtitle {
-        font-size: 18px;
-    }
-
     .providers {
         grid-template-columns: 1fr;
-    }
-
-    .footer-content {
-        flex-direction: column;
-        gap: 20px;
-        text-align: center;
     }
 }
 

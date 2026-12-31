@@ -1,11 +1,7 @@
 /**
  * Cut a PMTiles archive into chunks and upload them to R2.
  *
- *     node scripts/publish-tile-chunks.mjs <apple|naver|ja> [--file <archive>] [--dry-run]
- *
- * Without --file, the archive is read from the tile host. That stops working
- * once the WAF rule in docs/RUNBOOK-tiles.md is on, since the rule blocks the
- * original archives; pass a local copy instead.
+ *     node scripts/publish-tile-chunks.mjs <apple|naver|ja> <archive.pmtiles> [--dry-run]
  *
  * Safe to interrupt: running it again uploads only what is missing. Needs the
  * `cf` CLI, signed in, and Node 22.18 or later.
@@ -17,13 +13,7 @@ import { mkdtemp, open, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs, promisify } from 'node:util';
-import {
-    CHUNK_BYTES,
-    TILES_ORIGIN,
-    TILE_ARCHIVES,
-    chunkCount,
-    chunkKey,
-} from '../src/services/tileArchives.ts';
+import { CHUNK_BYTES, TILE_ARCHIVES, chunkCount, chunkKey } from '../src/services/tileArchives.ts';
 
 const BUCKET = 'streetradar-tiles';
 
@@ -68,22 +58,6 @@ async function openFile(path, archive) {
     };
 }
 
-function openRemote(archive) {
-    const url = `${TILES_ORIGIN}/${archive.sourceKey}`;
-    return async (offset, length) => {
-        const response = await fetch(url, {
-            headers: { range: `bytes=${offset}-${offset + length - 1}` },
-        });
-        const expected = `bytes ${offset}-${offset + length - 1}/${archive.size}`;
-        const actual = response.headers.get('content-range');
-        if (response.status !== 206 || actual !== expected) {
-            await response.body?.cancel();
-            throw new Error(`${url}: HTTP ${response.status}, range ${actual} (want ${expected})`);
-        }
-        return Buffer.from(await response.arrayBuffer());
-    };
-}
-
 async function publishChunk(archive, index, read, directory) {
     const offset = index * CHUNK_BYTES;
     const length = Math.min(CHUNK_BYTES, archive.size - offset);
@@ -120,17 +94,17 @@ async function withRetries(label, task) {
 
 const { values, positionals } = parseArgs({
     allowPositionals: true,
-    options: { file: { type: 'string' }, 'dry-run': { type: 'boolean' } },
+    options: { 'dry-run': { type: 'boolean' } },
 });
-const archive = Object.hasOwn(TILE_ARCHIVES, positionals[0] ?? '')
-    ? TILE_ARCHIVES[positionals[0]]
-    : null;
-if (!archive || positionals.length !== 1) {
+const [name, path] = positionals;
+if (positionals.length !== 2 || !Object.hasOwn(TILE_ARCHIVES, name)) {
     console.error(
-        `Usage: publish-tile-chunks.mjs <${Object.keys(TILE_ARCHIVES).join('|')}> [--file <archive>] [--dry-run]`
+        `Usage: publish-tile-chunks.mjs <${Object.keys(TILE_ARCHIVES).join('|')}> <archive.pmtiles> [--dry-run]`
     );
     process.exit(1);
 }
+const archive = TILE_ARCHIVES[name];
+const read = await openFile(path, archive);
 
 const published = await listPublished(archive);
 const total = chunkCount(archive);
@@ -142,7 +116,6 @@ for (let index = 0; index < total; index++) {
 log(`${archive.id}: ${total} chunks, ${total - missing.length} already on R2`);
 
 if (!values['dry-run'] && missing.length > 0) {
-    const read = values.file ? await openFile(values.file, archive) : openRemote(archive);
     const directory = await mkdtemp(join(tmpdir(), 'tile-chunks-'));
     const queue = missing.values();
     let done = 0;

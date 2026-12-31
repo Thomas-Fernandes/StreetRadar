@@ -9,7 +9,6 @@ import * as L from 'leaflet';
 import { PMTiles } from 'pmtiles';
 import { ChunkedSource } from './chunkedSource';
 import { TILE_ARCHIVES } from './tileArchives';
-import { JaPMTilesService } from './jaPMTilesService';
 
 export type JaPMTilesLayerOptions = L.TileLayerOptions;
 
@@ -131,7 +130,6 @@ export function createJaPMTilesLayer(options?: JaPMTilesLayerOptions): JaPMTiles
         maxZoom: 19,
         opacity: 0.9,
         pane: 'overlayPane',
-        attribution: JaPMTilesService.getAttribution(),
         ...options,
     });
 }

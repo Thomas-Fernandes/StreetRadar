@@ -123,29 +123,4 @@ export class PanoramaService {
                 return '#';
         }
     }
-
-    /**
-     * Returns the full name of a provider from its identifier
-     *
-     * @param provider Provider identifier
-     * @returns Full provider name
-     */
-    static getProviderName(provider: string): string {
-        switch (provider) {
-            case 'google':
-                return 'Google Street View';
-            case 'bing':
-                return 'Bing Streetside';
-            case 'yandex':
-                return 'Yandex Panoramas';
-            case 'apple':
-                return 'Apple Look Around';
-            case 'naver':
-                return 'Naver Street View';
-            case 'ja':
-                return 'Já 360 Street View';
-            default:
-                return provider;
-        }
-    }
 }

@@ -26,16 +26,14 @@ export interface TileArchive {
      * exactly 10 characters. See docs/RUNBOOK-tiles.md before adding one.
      */
     id: string;
-    /** The original archive in the bucket, which the chunks are cut from. */
-    sourceKey: string;
-    /** Size of the original archive in bytes. */
+    /** Size of the archive in bytes, before cutting. */
     size: number;
 }
 
 export const TILE_ARCHIVES = {
-    apple: { id: 'apple-2506', sourceKey: 'tiles.pmtiles', size: 6_221_493_285 },
-    naver: { id: 'naver-2509', sourceKey: 'naver.pmtiles', size: 9_252_567_760 },
-    ja: { id: 'ja360-2509', sourceKey: 'ja360.pmtiles', size: 884_115_233 },
+    apple: { id: 'apple-2506', size: 6_221_493_285 },
+    naver: { id: 'naver-2509', size: 9_252_567_760 },
+    ja: { id: 'ja360-2509', size: 884_115_233 },
 } satisfies Record<string, TileArchive>;
 
 export function chunkCount(archive: TileArchive): number {

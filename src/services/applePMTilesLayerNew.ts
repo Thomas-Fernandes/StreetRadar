@@ -9,7 +9,6 @@ import * as L from 'leaflet';
 import { PMTiles } from 'pmtiles';
 import { ChunkedSource } from './chunkedSource';
 import { TILE_ARCHIVES } from './tileArchives';
-import { ApplePMTilesService } from './applePMTilesService';
 
 export type ApplePMTilesLayerOptions = L.GridLayerOptions & {
     style?: {
@@ -211,7 +210,6 @@ export function createApplePMTilesLayer(options?: ApplePMTilesLayerOptions): App
         maxZoom: 19,
         opacity: 0.9,
         pane: 'overlayPane',
-        attribution: ApplePMTilesService.getAttribution(),
         ...options,
     });
 }
