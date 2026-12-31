@@ -56,6 +56,26 @@ interface CoverageChartProps {
     filters?: ChartFilters;
 }
 
+// StreetRadar color palette. Kept outside the component: created on each render, it
+// changed the callbacks below every time, and the chart refetched its data forever.
+const colors = {
+    primary: '#9b4434',
+    secondary: '#337b81',
+    background: '#fefbf1',
+    text: '#333333',
+    textLight: '#666666',
+    countries: [
+        'rgba(155, 68, 52, 0.8)', // Primary color for main country
+        'rgba(51, 123, 129, 0.8)', // Secondary color
+        'rgba(102, 102, 102, 0.8)', // Gray for others
+        'rgba(231, 76, 60, 0.8)', // Red accent
+        'rgba(52, 152, 219, 0.8)', // Blue accent
+        'rgba(46, 204, 113, 0.8)', // Green accent
+        'rgba(155, 89, 182, 0.8)', // Purple accent
+        'rgba(241, 196, 15, 0.8)', // Yellow accent
+    ],
+};
+
 const CoverageChart: React.FC<CoverageChartProps> = ({
     height = 400,
     title,
@@ -84,121 +104,98 @@ const CoverageChart: React.FC<CoverageChartProps> = ({
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
-    // StreetRadar color palette
-    const colors = {
-        primary: '#9b4434',
-        secondary: '#337b81',
-        background: '#fefbf1',
-        text: '#333333',
-        textLight: '#666666',
-        countries: [
-            'rgba(155, 68, 52, 0.8)', // Primary color for main country
-            'rgba(51, 123, 129, 0.8)', // Secondary color
-            'rgba(102, 102, 102, 0.8)', // Gray for others
-            'rgba(231, 76, 60, 0.8)', // Red accent
-            'rgba(52, 152, 219, 0.8)', // Blue accent
-            'rgba(46, 204, 113, 0.8)', // Green accent
-            'rgba(155, 89, 182, 0.8)', // Purple accent
-            'rgba(241, 196, 15, 0.8)', // Yellow accent
-        ],
-    };
+    const processDataForChart = useCallback((data: CoverageData[], filters?: ChartFilters) => {
+        // For now, show all data - filters only affect provider selection (for future use)
+        const filteredData = data;
 
-    const processDataForChart = useCallback(
-        (data: CoverageData[], filters?: ChartFilters) => {
-            // For now, show all data - filters only affect provider selection (for future use)
-            const filteredData = data;
+        // Group data by date and country
+        const groupedByDate: { [key: string]: { [country: string]: number } } = {};
 
-            // Group data by date and country
-            const groupedByDate: { [key: string]: { [country: string]: number } } = {};
+        filteredData.forEach((item) => {
+            const date = new Date(item.year, item.month - 1, 1);
+            const dateKey = date.toISOString().substring(0, 7); // YYYY-MM format
+            const countryKey = item.country;
 
-            filteredData.forEach((item) => {
-                const date = new Date(item.year, item.month - 1, 1);
-                const dateKey = date.toISOString().substring(0, 7); // YYYY-MM format
-                const countryKey = item.country;
+            if (!groupedByDate[dateKey]) {
+                groupedByDate[dateKey] = {};
+            }
 
-                if (!groupedByDate[dateKey]) {
-                    groupedByDate[dateKey] = {};
-                }
+            if (!groupedByDate[dateKey][countryKey]) {
+                groupedByDate[dateKey][countryKey] = 0;
+            }
 
-                if (!groupedByDate[dateKey][countryKey]) {
-                    groupedByDate[dateKey][countryKey] = 0;
-                }
+            // Use the selected metric (distance or panoramas)
+            const value = filters?.metric === 'panoramas' ? item.panorama_count : item.km_traces;
+            groupedByDate[dateKey][countryKey] += value;
+        });
 
-                // Use the selected metric (distance or panoramas)
-                const value =
-                    filters?.metric === 'panoramas' ? item.panorama_count : item.km_traces;
-                groupedByDate[dateKey][countryKey] += value;
+        // Get top countries by total coverage
+        const countryTotals: { [country: string]: number } = {};
+        Object.values(groupedByDate).forEach((dateData) => {
+            Object.entries(dateData).forEach(([country, km]) => {
+                countryTotals[country] = (countryTotals[country] || 0) + km;
             });
+        });
 
-            // Get top countries by total coverage
-            const countryTotals: { [country: string]: number } = {};
-            Object.values(groupedByDate).forEach((dateData) => {
-                Object.entries(dateData).forEach(([country, km]) => {
-                    countryTotals[country] = (countryTotals[country] || 0) + km;
-                });
-            });
+        // Show all countries by coverage, but only display top 10 in the chart
+        // Keep all data for the scrollable legend
+        const allCountries = Object.entries(countryTotals)
+            .sort(([, a], [, b]) => b - a)
+            .map(([country]) => country);
 
-            // Show all countries by coverage, but only display top 10 in the chart
-            // Keep all data for the scrollable legend
-            const allCountries = Object.entries(countryTotals)
-                .sort(([, a], [, b]) => b - a)
-                .map(([country]) => country);
+        // Use top 10 for the actual chart display to maintain readability
+        const topCountries = allCountries.slice(0, 10);
 
-            // Use top 10 for the actual chart display to maintain readability
-            const topCountries = allCountries.slice(0, 10);
-
-            // Create datasets for each top country
-            const labels = Object.keys(groupedByDate).sort();
-            const datasets = topCountries.map((country: string, index: number) => {
-                const countryData = labels.map((date) => {
-                    let cumulativeTotal = 0;
-                    // Calculate cumulative total up to this date
-                    for (const labelDate of labels) {
-                        if (labelDate <= date) {
-                            cumulativeTotal += groupedByDate[labelDate][country] || 0;
-                        }
+        // Create datasets for each top country
+        const labels = Object.keys(groupedByDate).sort();
+        const datasets = topCountries.map((country: string, index: number) => {
+            const countryData = labels.map((date) => {
+                let cumulativeTotal = 0;
+                // Calculate cumulative total up to this date
+                for (const labelDate of labels) {
+                    if (labelDate <= date) {
+                        cumulativeTotal += groupedByDate[labelDate][country] || 0;
                     }
-                    return cumulativeTotal;
-                });
-
-                return {
-                    label: country.charAt(0).toUpperCase() + country.slice(1),
-                    data: countryData,
-                    backgroundColor:
-                        colors.countries[index] || colors.countries[colors.countries.length - 1],
-                    borderColor:
-                        colors.countries[index]?.replace('0.8', '1') ||
-                        colors.countries[colors.countries.length - 1].replace('0.8', '1'),
-                    borderWidth: 2,
-                    fill: index === 0 ? 'origin' : `-${index}`, // Stack areas
-                    tension: 0.4,
-                    pointRadius: 0,
-                    pointHoverRadius: 6,
-                    pointBackgroundColor: colors.background,
-                    pointBorderWidth: 2,
-                    // Store all countries info for custom legend
-                    allCountries: allCountries.map((country) => ({
-                        name: country.charAt(0).toUpperCase() + country.slice(1),
-                        total: countryTotals[country],
-                    })),
-                };
+                }
+                return cumulativeTotal;
             });
 
             return {
-                labels: labels.map((label) => {
-                    const [year, month] = label.split('-');
-                    return new Date(parseInt(year), parseInt(month) - 1, 1);
-                }),
-                datasets,
-                // Store all countries for custom legend
-                allCountriesData: allCountries.map((country) => ({
+                label: country.charAt(0).toUpperCase() + country.slice(1),
+                data: countryData,
+                backgroundColor:
+                    colors.countries[index] || colors.countries[colors.countries.length - 1],
+                borderColor:
+                    colors.countries[index]?.replace('0.8', '1') ||
+                    colors.countries[colors.countries.length - 1].replace('0.8', '1'),
+                borderWidth: 2,
+                fill: index === 0 ? 'origin' : `-${index}`, // Stack areas
+                tension: 0.4,
+                pointRadius: 0,
+                pointHoverRadius: 6,
+                pointBackgroundColor: colors.background,
+                pointBorderWidth: 2,
+                // Store all countries info for custom legend
+                allCountries: allCountries.map((country) => ({
                     name: country.charAt(0).toUpperCase() + country.slice(1),
                     total: countryTotals[country],
                 })),
             };
-        },
-        [colors.background, colors.countries]
-    );
+        });
+
+        return {
+            labels: labels.map((label) => {
+                const [year, month] = label.split('-');
+                return new Date(parseInt(year), parseInt(month) - 1, 1);
+            }),
+            datasets,
+            // Store all countries for custom legend
+            allCountriesData: allCountries.map((country) => ({
+                name: country.charAt(0).toUpperCase() + country.slice(1),
+                total: countryTotals[country],
+            })),
+        };
+    }, []);
 
     const loadCoverageData = useCallback(async () => {
         try {
