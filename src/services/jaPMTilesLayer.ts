@@ -2,11 +2,13 @@
  * Custom Leaflet layer for ja.is PMTiles integration
  *
  * This layer uses the PMTiles library to efficiently load PNG tiles
- * from a single .pmtiles file using HTTP range requests.
+ * from an archive stored in chunks, using HTTP range requests.
  */
 
 import * as L from 'leaflet';
-import { PMTiles, FetchSource } from 'pmtiles';
+import { PMTiles } from 'pmtiles';
+import { ChunkedSource } from './chunkedSource';
+import { TILE_ARCHIVES } from './tileArchives';
 import { JaPMTilesService } from './jaPMTilesService';
 
 export type JaPMTilesLayerOptions = L.TileLayerOptions;
@@ -29,9 +31,7 @@ export class JaPMTilesLayer extends L.TileLayer {
      */
     private async initializePMTiles(): Promise<void> {
         try {
-            const pmtilesUrl = JaPMTilesService.getPMTilesUrl();
-            const source = new FetchSource(pmtilesUrl);
-            this.pmtiles = new PMTiles(source);
+            this.pmtiles = new PMTiles(new ChunkedSource(TILE_ARCHIVES.ja));
             this.isInitialized = true;
 
             // If the layer is already added to a map, refresh it

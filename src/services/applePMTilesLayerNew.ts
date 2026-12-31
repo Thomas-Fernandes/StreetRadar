@@ -2,11 +2,13 @@
  * Custom Leaflet layer for Apple Look Around PMTiles integration
  *
  * This layer uses the PMTiles library to efficiently load vector tiles
- * from a single .pmtiles file using HTTP range requests.
+ * from an archive stored in chunks, using HTTP range requests.
  */
 
 import * as L from 'leaflet';
-import { PMTiles, FetchSource } from 'pmtiles';
+import { PMTiles } from 'pmtiles';
+import { ChunkedSource } from './chunkedSource';
+import { TILE_ARCHIVES } from './tileArchives';
 import { ApplePMTilesService } from './applePMTilesService';
 
 export type ApplePMTilesLayerOptions = L.GridLayerOptions & {
@@ -44,9 +46,7 @@ export class ApplePMTilesLayerNew extends L.GridLayer {
      */
     private async initializePMTiles(): Promise<void> {
         try {
-            const pmtilesUrl = ApplePMTilesService.getPMTilesUrl();
-            const source = new FetchSource(pmtilesUrl);
-            this.pmtiles = new PMTiles(source);
+            this.pmtiles = new PMTiles(new ChunkedSource(TILE_ARCHIVES.apple));
             this.isInitialized = true;
 
             // If the layer is already added to a map, refresh it

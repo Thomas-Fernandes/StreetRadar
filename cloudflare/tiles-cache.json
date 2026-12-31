@@ -1,0 +1,40 @@
+{
+    "name": "default",
+    "kind": "zone",
+    "phase": "http_request_cache_settings",
+    "rules": [
+        {
+            "description": "Tile chunks: cache for a year",
+            "expression": "(http.host eq \"tiles.streetradar.app\" and starts_with(http.request.uri.path, \"/c/\"))",
+            "action": "set_cache_settings",
+            "enabled": true,
+            "action_parameters": {
+                "cache": true,
+                "edge_ttl": {
+                    "mode": "override_origin",
+                    "default": 31536000,
+                    "status_code_ttl": [
+                        {
+                            "status_code_range": {
+                                "from": 400,
+                                "to": 499
+                            },
+                            "value": 86400
+                        },
+                        {
+                            "status_code_range": {
+                                "from": 500,
+                                "to": 599
+                            },
+                            "value": 0
+                        }
+                    ]
+                },
+                "browser_ttl": {
+                    "mode": "override_origin",
+                    "default": 31536000
+                }
+            }
+        }
+    ]
+}

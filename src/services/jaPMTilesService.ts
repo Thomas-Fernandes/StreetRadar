@@ -33,20 +33,10 @@ export interface TileJSONMetadata {
 
 export class JaPMTilesService {
     private static readonly BASE_URL = 'https://tiles.streetradar.app';
-    private static readonly PMTILES_URL = `${JaPMTilesService.BASE_URL}/ja360.pmtiles`;
 
     // Cache to avoid repeating calls
     private static tileJSONCache: TileJSONMetadata | null = null;
     private static tileJSONPromise: Promise<TileJSONMetadata> | null = null;
-
-    /**
-     * Gets the direct URL to the ja360.pmtiles file
-     *
-     * @returns The direct URL to the PMTiles file
-     */
-    static getPMTilesUrl(): string {
-        return JaPMTilesService.PMTILES_URL;
-    }
 
     /**
      * Retrieves TileJSON metadata from ja360.pmtiles
