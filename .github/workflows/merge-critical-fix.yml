@@ -1,0 +1,47 @@
+name: Merge critical security fixes
+
+# Runs after CI rather than on the pull request itself: the token Dependabot's own
+# runs get is read-only, and this way nothing is merged before CI has passed.
+#
+# This job can write to main, so it must never install or run code from the pull
+# request. It checks out main and only reads the pull request's lock file.
+on:
+    workflow_run:
+        workflows: [CI]
+        types: [completed]
+
+permissions:
+    contents: write
+    pull-requests: write
+    statuses: read
+
+jobs:
+    merge:
+        name: Merge if it fixes a critical flaw
+        runs-on: ubuntu-latest
+        timeout-minutes: 20
+        if: >-
+            github.event.workflow_run.conclusion == 'success' &&
+            github.event.workflow_run.event == 'pull_request' &&
+            github.event.workflow_run.actor.login == 'dependabot[bot]'
+
+        env:
+            GH_TOKEN: ${{ github.token }}
+            REPO: ${{ github.repository }}
+            BRANCH: ${{ github.event.workflow_run.head_branch }}
+            HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+
+        steps:
+            - uses: actions/checkout@v4
+
+            - name: Check and merge
+              run: scripts/merge-critical-fix.sh
+
+            # GitHub e-mails failures to whoever started the run, which here is
+            # Dependabot. Without this comment nobody would know.
+            - name: Report a failure
+              if: failure()
+              run: >-
+                  gh pr comment "$BRANCH" --repo "$REPO" --body
+                  "@${REPO%%/*} the automatic merge of this security fix failed:
+                  $GITHUB_SERVER_URL/$REPO/actions/runs/$GITHUB_RUN_ID"
