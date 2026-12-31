@@ -51,11 +51,11 @@ What the switch covers, verified in a browser both ways:
    `scripts/<provider>/collect_data.py` again.
 
 5. The stored data is a separate decision from serving it. Disabling the
-   provider stops the site requesting the tiles, but the PMTiles file stays on
-   R2 and remains publicly downloadable at
-   `https://tiles.streetradar.app/<name>.pmtiles`. If the request was to remove
-   the data, delete the object from the bucket too, or §2 below will not be
-   enough.
+   provider stops the site requesting the tiles, but they stay on R2 and remain
+   publicly downloadable. If the request was to remove the data, delete both the
+   original archive and its chunks (`c/<archive id>/`) from the bucket, then
+   purge `tiles.streetradar.app` from the Cloudflare cache. Without the purge,
+   Cloudflare can keep serving the chunks for up to a year.
 
 ---
 
@@ -112,27 +112,22 @@ R2 → bucket → Settings → Public Development URL must be **disabled**. If a
 every rule below is decorative. Worth checking even though nothing references
 it — it is a one-click setting that is easy to have left on.
 
-### 2c. Rate-limit the tile host
+### 2c. Cache the tiles and block everything else
 
-A WAF rate-limiting rule on `tiles.streetradar.app`. This is the control that
-cannot be defeated by forging a header, and it maps onto the actual harm, which
-is someone pulling 16 GB rather than someone looking at a map.
+See `RUNBOOK-tiles.md`. It bounds what someone can cost us, by serving tiles from
+Cloudflare's cache. It does not stop a determined mirror from downloading the
+chunks.
 
-The two cases separate cleanly. A real map session issues on the order of
-**26 range requests for a few hundred kilobytes**, measured. A mirror pulls
-gigabytes. So a per-IP ceiling well above the first and far below the second
-costs legitimate visitors nothing.
-
-Expression: `http.host eq "tiles.streetradar.app"`, counting requests per IP,
-action _Block_. Pick a threshold from the numbers above rather than from a
-default.
+An earlier version of this section recommended a per-IP rate limit, based on 26
+requests per map session. Later measurements reached 1,937 requests in 10
+seconds on a 4K screen, so a useful limit would block real visitors.
 
 ### What not to bother with
 
 A WAF rule matching on `Referer` or `Origin`. It reads as protection but is one
 `-H` flag away from useless, and it breaks the moment a browser omits the header
-for a legitimate reason. If you want it anyway, do it _in addition to_ 2c, never
-instead of it.
+for a legitimate reason. The rule in 2c does check `Origin`, but only to protect
+the cache, not to identify visitors.
 
 ### Access needed
 

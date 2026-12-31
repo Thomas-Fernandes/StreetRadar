@@ -1,0 +1,13 @@
+{
+    "name": "default",
+    "kind": "zone",
+    "phase": "http_request_firewall_custom",
+    "rules": [
+        {
+            "description": "Tile host: allow only published chunks",
+            "expression": "(http.host contains \"tiles.streetradar.app\") and not (\n  http.request.method in {\"GET\" \"HEAD\" \"OPTIONS\"}\n  and raw.http.request.uri.query eq \"\"\n  and len(raw.http.request.uri.path) eq 22\n  and substring(raw.http.request.uri.path, 0, 14) in {\"/c/apple-2506/\" \"/c/naver-2509/\" \"/c/ja360-2509/\"}\n  and substring(raw.http.request.uri.path, 14, 15) in {\"0\" \"1\"}\n  and substring(raw.http.request.uri.path, 15, 16) in {\"0\" \"1\" \"2\" \"3\" \"4\" \"5\" \"6\" \"7\" \"8\" \"9\"}\n  and substring(raw.http.request.uri.path, 16, 17) in {\"0\" \"1\" \"2\" \"3\" \"4\" \"5\" \"6\" \"7\" \"8\" \"9\"}\n  and substring(raw.http.request.uri.path, 17, 18) in {\"0\" \"1\" \"2\" \"3\" \"4\" \"5\" \"6\" \"7\" \"8\" \"9\"}\n  and substring(raw.http.request.uri.path, 18, 22) eq \".bin\"\n  and len(http.request.headers[\"origin\"]) eq 1\n  and all(http.request.headers[\"origin\"][*] in {\"https://streetradar.app\" \"http://localhost:3000\"})\n  and not any(lower(http.request.headers.names[*])[*] in {\"authorization\" \"forwarded\" \"x-forwarded-host\" \"x-forwarded-scheme\" \"x-host\" \"x-http-method\" \"x-http-method-override\" \"x-method-override\" \"x-original-url\" \"x-rewrite-url\"})\n  and not http.request.headers.truncated\n)",
+            "action": "block",
+            "enabled": true
+        }
+    ]
+}
