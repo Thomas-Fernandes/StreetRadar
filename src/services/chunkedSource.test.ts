@@ -6,7 +6,6 @@ import { CHUNK_BYTES, TILE_ARCHIVES, type TileArchive, chunkCount, chunkKey } fr
 /** Two full chunks and a short one. */
 const archive: TileArchive = {
     id: 'test0-0000',
-    sourceKey: 'test.pmtiles',
     size: 2 * CHUNK_BYTES + 100,
 };
 

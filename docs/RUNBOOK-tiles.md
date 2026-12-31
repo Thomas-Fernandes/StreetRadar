@@ -36,42 +36,26 @@ This bounds the cost; it is not a hard spending cap, which Cloudflare does not
 offer for R2. Cloudflare may drop a chunk from its cache early and read it
 again, so keep the billing alert on.
 
-## Setting it up
+## Checking it
 
-Order matters. A request for a chunk that is not uploaded yet gets its "not
-found" answer cached for a day, so upload first. And the WAF rule blocks the
-original archives, which the site uses until the new front end is live.
+Run this twice. It must return `206`, and the second answer must say
+`cf-cache-status: HIT`:
 
-1.  Upload the chunks:
+    curl -s -o /dev/null -D - -r 0-99 -H 'Origin: https://streetradar.app' \
+        https://tiles.streetradar.app/c/apple-2506/0000.bin
 
-        node scripts/publish-tile-chunks.mjs apple
-        node scripts/publish-tile-chunks.mjs naver
-        node scripts/publish-tile-chunks.mjs ja
+Each of these must return `403`: the same command with `-I` added, with `?x=1`
+added to the URL, with another `Origin`, or with `-H 'X-Forwarded-Host: x'` added.
 
-2.  Turn on the cache:
+If a rule or setting was lost, put it back with:
 
-        cf rulesets create --zone streetradar.app --body "$(cat cloudflare/tiles-cache.json)"
-        cf argo tiered-caching edit --zone streetradar.app --value on
-        cf cache settings smart-tiered-cache edit --zone streetradar.app --value on
+    cf rulesets create --zone streetradar.app --body "$(cat cloudflare/tiles-cache.json)"
+    cf rulesets create --zone streetradar.app --body "$(cat cloudflare/tiles-waf.json)"
+    cf argo tiered-caching edit --zone streetradar.app --value on
+    cf cache settings smart-tiered-cache edit --zone streetradar.app --value on
 
-3.  Run this twice. The second answer must say `cf-cache-status: HIT`:
-
-        curl -s -o /dev/null -D - -r 0-99 -H 'Origin: https://streetradar.app' \
-            https://tiles.streetradar.app/c/apple-2506/0000.bin
-
-4.  Deploy the front end and check the three layers on `/map`.
-
-5.  Turn on the WAF rule. Tabs opened before step 4 lose the three layers until
-    they are reloaded.
-
-        cf rulesets create --zone streetradar.app --body "$(cat cloudflare/tiles-waf.json)"
-
-6.  Check it. The command from step 3 must still return `206`. Each of these must
-    return `403`: the same command with `-I` added, with `?x=1` added to the URL, with another
-    `Origin`, with `-H 'X-Forwarded-Host: x'` added, and for `/tiles.pmtiles`.
-
-`cf rulesets create` fails if the zone already has a rule of the same type. Add
-the rule to the existing ruleset with `cf rulesets rules create` instead.
+`cf rulesets create` fails if the zone already has a ruleset of the same type.
+Use `cf rulesets rules create` or `cf rulesets rules update` on it instead.
 
 ## Side effects of the WAF rule
 
@@ -83,11 +67,20 @@ the rule to the existing ruleset with `cf rulesets rules create` instead.
 
 ## Publishing new data
 
-Chunks are cached for a year, so never overwrite them. In
-`src/services/tileArchives.ts`, give the archive a new id of exactly 10
-characters (`naver-2608`) with its new size, add that id to
-`cloudflare/tiles-waf.json`, and update the live WAF rule. Then upload with
-`--file <local archive>`, deploy, and delete the old chunks once nobody uses them.
+Chunks are cached for a year, so never overwrite them. New data gets a new
+archive id:
+
+1.  In `src/services/tileArchives.ts`, set the new id, exactly 10 characters
+    (`naver-2608`), and the new size in bytes.
+2.  Add that id to `cloudflare/tiles-waf.json`, next to the old one, and update the
+    live rule. The site still reads the old chunks at this point.
+3.  Upload, before anything can request the new chunks. A missing chunk's "not
+    found" answer is cached for a day.
+
+        node scripts/publish-tile-chunks.mjs naver <archive.pmtiles>
+
+4.  Deploy, and check the layer on `/map`.
+5.  Later, delete the old chunks and remove the old id from the rule.
 
 The chunks of an archive, joined in order, are the archive itself:
-`cat 0000.bin 0001.bin … > apple.pmtiles`.
+`cat 0000.bin 0001.bin … > naver.pmtiles`. That is the only copy on R2.

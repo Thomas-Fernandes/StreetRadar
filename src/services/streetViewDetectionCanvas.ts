@@ -204,9 +204,6 @@ export class StreetViewDetectionCanvas {
                             clickPositionOnTile,
                         };
 
-                        // REMOVED ALL VISUAL DEBUG DISPLAY
-                        // No more debugDiv, no more visual elements created in the DOM
-
                         return result;
                     }
                 }
@@ -215,46 +212,5 @@ export class StreetViewDetectionCanvas {
         });
 
         return result;
-    }
-
-    /**
-     * Converts geographic coordinates to pixel coordinates on the map
-     */
-    private static latLngToTilePoint(latlng: L.LatLng, zoom: number): L.Point {
-        const projectedPoint = L.CRS.EPSG3857.latLngToPoint(latlng, zoom);
-        return projectedPoint.multiplyBy((Math.pow(2, zoom) * 256) / 256);
-    }
-
-    /**
-     * Checks if the Apple MVT layer is present and active on the map
-     * (Method for future use - currently not used)
-     */
-    private static checkAppleMVTLayer(map: L.Map): boolean {
-        let hasAppleMVTLayer = false;
-
-        map.eachLayer((layer: L.Layer) => {
-            // Check if it's the Apple MVT layer (AppleMVTLayer)
-            // We can identify the layer by its attribution or properties
-            const layerWithOptions = layer as L.Layer & {
-                options?: { attribution?: string };
-                getTileJSONMetadata?: () => unknown;
-            };
-
-            if (
-                layerWithOptions.options?.attribution?.includes('Apple Look Around') ||
-                layerWithOptions.getTileJSONMetadata
-            ) {
-                hasAppleMVTLayer = true;
-            }
-        });
-
-        return hasAppleMVTLayer;
-    }
-
-    /**
-     * Creates an identification key for a tile
-     */
-    private static getTileId(coords: { x: number; y: number; z: number }): string {
-        return `${coords.x}:${coords.y}:${coords.z}`;
     }
 }

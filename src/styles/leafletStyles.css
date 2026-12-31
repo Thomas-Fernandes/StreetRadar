@@ -386,56 +386,6 @@
     border-left: 3px solid #8661c5;
 }
 
-.checkbox-container {
-    position: relative;
-    width: 20px;
-    height: 20px;
-    margin-right: 12px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.checkbox-input {
-    width: 16px;
-    height: 16px;
-    cursor: pointer;
-}
-
-.checkbox-input.google {
-    accent-color: #4285f4;
-}
-
-.checkbox-input.bing {
-    accent-color: #4285f4;
-}
-
-.checkbox-input.yandex {
-    accent-color: #8661c5;
-}
-
-.provider-label {
-    cursor: pointer;
-    font-size: 14px;
-    flex: 1;
-}
-
-.provider-label.google {
-    color: #4285f4;
-}
-
-.provider-label.bing {
-    color: #4285f4;
-}
-
-.provider-label.yandex {
-    color: #8661c5;
-}
-
-.provider-label.active {
-    font-weight: 500;
-}
-
 .arrow-icon {
     display: inline-block;
     width: 10px;
@@ -727,50 +677,6 @@
     color: var(--sr-text, #333);
 }
 
-.filter-controls {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-}
-
-.filter-group {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-}
-
-.filter-label {
-    font-size: 12px;
-    font-weight: 500;
-    color: var(--sr-text-light, #666);
-}
-
-.filter-select {
-    padding: 6px 10px;
-    border: 1px solid rgba(0, 0, 0, 0.1);
-    border-radius: 4px;
-    background-color: var(--sr-background, #fefbf1);
-    font-size: 13px;
-    color: var(--sr-text, #333);
-    cursor: pointer;
-    transition: all 0.2s ease;
-}
-
-.filter-select:enabled:hover {
-    border-color: var(--sr-primary, #9b4434);
-}
-
-.filter-select:enabled:focus {
-    outline: none;
-    border-color: var(--sr-primary, #9b4434);
-    box-shadow: 0 0 0 2px rgba(155, 68, 52, 0.1);
-}
-
-.filter-select:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-}
-
 /* Chart Preview Styles */
 .chart-preview {
     padding: 20px;
@@ -795,20 +701,6 @@
 .chart-preview-content {
     position: relative;
     z-index: 2;
-}
-
-.chart-icon {
-    display: block;
-    font-size: 32px;
-    margin-bottom: 12px;
-    opacity: 0.8;
-}
-
-.chart-description {
-    font-size: 14px;
-    font-weight: 500;
-    margin: 0 0 8px 0;
-    color: var(--sr-text, #333);
 }
 
 .chart-expand-hint {
@@ -1020,41 +912,6 @@ body.chart-modal-open .basemap-selector {
 
 .chart-modal-body::-webkit-scrollbar-thumb:hover {
     background: var(--sr-secondary, #337b81);
-}
-
-.chart-full-display {
-    text-align: center;
-    width: 100%;
-    height: 100%;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    background-color: rgba(255, 255, 255, 0.3);
-    border: 3px dashed rgba(155, 68, 52, 0.2);
-    border-radius: 16px;
-    padding: 48px;
-}
-
-.chart-icon-large {
-    font-size: 64px;
-    display: block;
-    margin-bottom: 24px;
-    opacity: 0.7;
-}
-
-.chart-description-large {
-    font-size: 18px;
-    font-weight: 600;
-    color: var(--sr-primary, #9b4434);
-    margin: 0 0 16px 0;
-}
-
-.chart-placeholder-text {
-    font-size: 14px;
-    color: var(--sr-text-light, #666);
-    margin: 0;
-    opacity: 0.8;
 }
 
 /* Chart Layout Styles */
