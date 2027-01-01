@@ -30,7 +30,7 @@ export const PROVIDER_WARNINGS = {
 
 export type WarnedProvider = keyof typeof PROVIDER_WARNINGS;
 
-export function isWarnedProvider(layer: string): layer is WarnedProvider {
+function isWarnedProvider(layer: string): layer is WarnedProvider {
     return layer in PROVIDER_WARNINGS;
 }
 

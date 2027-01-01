@@ -10,22 +10,15 @@
 import React, { useEffect, useState } from 'react';
 import L from 'leaflet';
 import Image from 'next/image';
-import { StreetViewDetectionResult } from '@/services/streetViewDetectionCanvas';
-import { PanoramaService } from '@/services/panoramaService';
+import type { StreetViewDetectionResult } from '@/services/streetViewDetectionCanvas';
+import { panoramaUrl } from '@/lib/panoramaUrl';
+import { PROVIDERS } from '@/lib/site';
 
 interface PanoramaBubbleProps {
     map: L.Map | null;
     detectionResults: StreetViewDetectionResult[];
     position: L.LatLng;
     onClose: () => void;
-}
-
-/**
- * Interface for provider button with URL
- */
-interface ProviderButton {
-    provider: StreetViewDetectionResult['provider'];
-    url: string;
 }
 
 /**
@@ -42,8 +35,10 @@ const PanoramaBubble: React.FC<PanoramaBubbleProps> = ({
     const [screenPosition, setScreenPosition] = useState<{ x: number; y: number } | null>(null);
     // State for the appearance animation
     const [isVisible, setIsVisible] = useState(false);
-    // State for provider buttons with optimized URLs
-    const [providerButtons, setProviderButtons] = useState<ProviderButton[]>([]);
+
+    const providerButtons = detectionResults.flatMap(({ provider, closestPoint }) =>
+        closestPoint ? [{ provider, url: panoramaUrl(provider, closestPoint) }] : []
+    );
 
     // Effect to update popup position when the map moves
     useEffect(() => {
@@ -81,36 +76,6 @@ const PanoramaBubble: React.FC<PanoramaBubbleProps> = ({
             });
         };
     }, [map, position]);
-
-    // Effect to generate optimized URLs for available providers
-    useEffect(() => {
-        const generateOptimizedUrls = async () => {
-            const availableProviders = detectionResults.filter((result) => result.available);
-            const buttons: ProviderButton[] = [];
-
-            for (const result of availableProviders) {
-                try {
-                    const url = await PanoramaService.getOptimizedPanoramaUrl(result);
-                    buttons.push({
-                        provider: result.provider,
-                        url: url,
-                    });
-                } catch (error) {
-                    console.error(`Error generating URL for ${result.provider}:`, error);
-                    // Fallback to basic URL
-                    const fallbackUrl = PanoramaService.getPanoramaUrl(result);
-                    buttons.push({
-                        provider: result.provider,
-                        url: fallbackUrl,
-                    });
-                }
-            }
-
-            setProviderButtons(buttons);
-        };
-
-        generateOptimizedUrls();
-    }, [detectionResults]);
 
     // Effect for appearance animation
     useEffect(() => {
@@ -302,12 +267,7 @@ const PanoramaBubble: React.FC<PanoramaBubbleProps> = ({
                                 width: '100%',
                             }}
                         >
-                            {button.provider === 'google' && 'Google'}
-                            {button.provider === 'bing' && 'Bing'}
-                            {button.provider === 'yandex' && 'Yandex'}
-                            {button.provider === 'apple' && 'Apple'}
-                            {button.provider === 'naver' && 'Naver'}
-                            {button.provider === 'ja' && 'Já 360'}
+                            {PROVIDERS.find(({ id }) => id === button.provider)?.shortName}
                         </div>
                     </a>
                 ))}

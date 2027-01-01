@@ -62,12 +62,7 @@ export default function AnalyticsPage() {
                         <h2 className="text-primary mb-6 text-center text-[28px] font-semibold">
                             Street View Coverage Evolution
                         </h2>
-                        <CoverageChartWithControls
-                            height={500}
-                            showLegend={true}
-                            interactive={true}
-                            title=""
-                        />
+                        <CoverageChartWithControls />
                     </section>
 
                     <section>

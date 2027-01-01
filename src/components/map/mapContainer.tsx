@@ -11,8 +11,14 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { readMapHash, useMapUrlState } from '@/hooks/useMapUrlState';
-import { BASEMAPS, LAYER_KEY_TO_SLUG, type Basemap, type LayerSlug } from '@/lib/mapUrlState';
-import { isProviderEnabled } from '@/lib/site';
+import {
+    BASEMAPS,
+    LAYER_KEY_TO_SLUG,
+    LAYER_SLUGS,
+    type Basemap,
+    type LayerSlug,
+} from '@/lib/mapUrlState';
+import { isProviderEnabled, PROVIDERS } from '@/lib/site';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import '@/styles/leafletStyles.css';
@@ -25,6 +31,21 @@ import { useProviderWarnings } from '@/hooks/useProviderWarnings';
 import { useMapUI } from '@/hooks/useMapUI';
 import { usePanoramaDetection } from '@/hooks/usePanoramaDetection';
 import Image from 'next/image';
+
+/** The layers in the control, in order. Their logos and short names are in site.ts. */
+const LAYER_CONTROLS = (
+    [
+        { id: 'google', name: 'Street View', color: '#4285F4' },
+        { id: 'bing', name: 'Streetside', color: '#4285F4' },
+        { id: 'apple', name: 'Look Around', color: '#e74c3c' },
+        { id: 'yandex', name: 'Panoramas', color: '#8661C5' },
+        { id: 'naver', name: 'Street View', color: '#00c851' },
+        { id: 'ja', name: 'Já 360', color: '#ff6b35' },
+    ] satisfies { id: LayerSlug; name: string; color: string }[]
+).map((layer) => {
+    const { logo, shortName } = PROVIDERS.find(({ id }) => id === layer.id)!;
+    return { ...layer, logo, shortName, key: LAYER_SLUGS[layer.id] };
+});
 
 const BASEMAP_NAMES: Record<Basemap, string> = {
     osm: 'OpenStreetMap',
@@ -129,66 +150,8 @@ export default function MapContainer({
     // Minimum zoom level to activate Street View - reduced by 6 levels total (16 -> 13 -> 10)
     const MIN_ZOOM_FOR_STREETVIEW = 10;
 
-    // Provider configuration with their information. Filtered by the kill
-    // switch, so a disabled provider is never offered in the control.
-    const allProviders: {
-        key: keyof typeof visibleLayers;
-        id: LayerSlug;
-        name: string;
-        shortName: string;
-        logo: string;
-        color: string;
-    }[] = [
-        {
-            key: 'googleStreetView',
-            id: 'google',
-            name: 'Street View',
-            shortName: 'Google',
-            logo: '/images/providers/google.svg',
-            color: '#4285F4',
-        },
-        {
-            key: 'bingStreetside',
-            id: 'bing',
-            name: 'Streetside',
-            shortName: 'Bing',
-            logo: '/images/providers/bing.svg',
-            color: '#4285F4',
-        },
-        {
-            key: 'appleLookAround',
-            id: 'apple',
-            name: 'Look Around',
-            shortName: 'Apple',
-            logo: '/images/providers/apple.svg',
-            color: '#e74c3c',
-        },
-        {
-            key: 'yandexPanoramas',
-            id: 'yandex',
-            name: 'Panoramas',
-            shortName: 'Yandex',
-            logo: '/images/providers/yandex.svg',
-            color: '#8661C5',
-        },
-        {
-            key: 'naverStreetView',
-            id: 'naver',
-            name: 'Street View',
-            shortName: 'Naver',
-            logo: '/images/providers/naver.svg',
-            color: '#00c851',
-        },
-        {
-            key: 'jaStreetView',
-            id: 'ja',
-            name: 'Já 360',
-            shortName: 'Já 360',
-            logo: '/images/providers/ja.svg',
-            color: '#ff6b35',
-        },
-    ];
-    const providers = allProviders.filter((provider) => isProviderEnabled(provider.id));
+    // A disabled provider is never offered in the control.
+    const providers = LAYER_CONTROLS.filter(({ id }) => isProviderEnabled(id));
 
     // Initialize Leaflet map
     useEffect(() => {
@@ -292,8 +255,7 @@ export default function MapContainer({
         return () => {
             map.remove();
         };
-        // initialUrlState is a useRef().current and never changes identity;
-        // it is listed to satisfy exhaustive-deps, not because it can vary.
+        // initialUrlState never changes; it is listed to satisfy exhaustive-deps.
     }, [center, zoom, initialUrlState]);
 
     // Effect to manage map cursor based on zoom level
@@ -404,7 +366,7 @@ export default function MapContainer({
                         {providers.map((provider) => (
                             <label
                                 key={provider.key}
-                                className={`control-item ${visibleLayers[provider.key as keyof typeof visibleLayers] ? 'active' : ''}`}
+                                className={`control-item ${visibleLayers[provider.key] ? 'active' : ''}`}
                                 style={{
                                     display: 'flex',
                                     alignItems: 'center',
@@ -416,30 +378,22 @@ export default function MapContainer({
                                     borderTop: '1px solid transparent',
                                     borderRight: '1px solid transparent',
                                     borderBottom: '1px solid transparent',
-                                    borderLeft: visibleLayers[
-                                        provider.key as keyof typeof visibleLayers
-                                    ]
+                                    borderLeft: visibleLayers[provider.key]
                                         ? `3px solid ${provider.color}`
                                         : '1px solid transparent',
-                                    ...(visibleLayers[
-                                        provider.key as keyof typeof visibleLayers
-                                    ] && {
+                                    ...(visibleLayers[provider.key] && {
                                         background: `${provider.color}1a`, // 10% opacity
                                         boxShadow: '0 2px 8px rgba(0, 0, 0, 0.05)',
                                     }),
                                 }}
                                 onMouseOver={(e) => {
-                                    if (
-                                        !visibleLayers[provider.key as keyof typeof visibleLayers]
-                                    ) {
+                                    if (!visibleLayers[provider.key]) {
                                         e.currentTarget.style.background =
                                             'rgba(255, 255, 255, 0.3)';
                                     }
                                 }}
                                 onMouseOut={(e) => {
-                                    if (
-                                        !visibleLayers[provider.key as keyof typeof visibleLayers]
-                                    ) {
+                                    if (!visibleLayers[provider.key]) {
                                         e.currentTarget.style.background = 'transparent';
                                     }
                                 }}
@@ -483,11 +437,7 @@ export default function MapContainer({
                                     <input
                                         type="checkbox"
                                         id={`${provider.key}-layer`}
-                                        checked={
-                                            visibleLayers[
-                                                provider.key as keyof typeof visibleLayers
-                                            ]
-                                        }
+                                        checked={visibleLayers[provider.key]}
                                         onChange={() => toggleLayer(provider.key)}
                                         style={{
                                             width: '16px',
@@ -505,11 +455,7 @@ export default function MapContainer({
                                         fontSize: '14px',
                                         flex: 1,
                                         color: provider.color,
-                                        fontWeight: visibleLayers[
-                                            provider.key as keyof typeof visibleLayers
-                                        ]
-                                            ? '500'
-                                            : '400',
+                                        fontWeight: visibleLayers[provider.key] ? '500' : '400',
                                     }}
                                 >
                                     {provider.name}
@@ -566,7 +512,7 @@ export default function MapContainer({
                             key={provider.id}
                             map={mapInstance}
                             provider={provider.id}
-                            visible={visibleLayers[provider.key as keyof typeof visibleLayers]}
+                            visible={visibleLayers[provider.key]}
                         />
                     ))}
                 </>

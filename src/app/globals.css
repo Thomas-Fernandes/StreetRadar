@@ -90,22 +90,6 @@ body {
     }
 }
 
-/* Responsive Adjustments */
-@media (max-width: 768px) {
-    .header .container {
-        flex-direction: column;
-        gap: 20px;
-    }
-
-    .title {
-        font-size: 40px;
-    }
-
-    .providers {
-        grid-template-columns: 1fr;
-    }
-}
-
 /* Status pages — error, not-found, loading.
    Shared because all three are the same shape: a short message and a way out. */
 .status-page {
