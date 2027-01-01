@@ -1,216 +1,137 @@
 /**
- * Street View detection service using Canvas API for visual tile analysis.
- * Detects only the presence of tiles from providers
- * Cleaned version without visual debug display
+ * streetViewDetectionCanvas.ts
+ *
+ * Answers "which providers have a panorama here?" by looking at the coverage
+ * tiles already on the map.
+ *
+ * A tile being there proves nothing: Google and Bing serve a blank image over
+ * open sea, and the layers we host are on the map whether or not they cover the
+ * place. So this reads the pixels under the click. That requires the tiles to be
+ * loaded with CORS (`crossOrigin` in streetViewLayer.tsx); without it the browser
+ * refuses to hand the pixels over.
  */
 
-import L from 'leaflet';
+import type L from 'leaflet';
+import { nearestCoveredPixel, tilesAround } from '@/lib/coverageProbe';
+import type { LayerSlug } from '@/lib/mapUrlState';
 
-/**
- * Interface for detection results
- */
 export interface StreetViewDetectionResult {
-    provider: 'google' | 'bing' | 'yandex' | 'apple' | 'naver' | 'ja';
+    provider: LayerSlug;
     available: boolean;
+    /** The covered point nearest to the click. */
     closestPoint?: L.LatLng;
-    distance?: number;
-    tileUrl?: string; // URL of found tile (useful for console debug only)
 }
 
-/**
- * Interface for provider-specific detection parameters
- */
-interface ProviderDetectionConfig {
-    name: 'google' | 'bing' | 'yandex' | 'apple' | 'naver' | 'ja';
-    urlPattern: string;
-}
+/** A coverage layer, labelled with its provider by streetViewLayer.tsx. */
+export type CoverageLayer = L.GridLayer & { provider?: LayerSlug };
 
-/**
- * Class for Street View detection by tile presence
- */
+/** The parts of a layer Leaflet keeps to itself. */
+type LayerInternals = CoverageLayer & {
+    _tileZoom?: number;
+    _tiles: Record<string, { el: HTMLElement; loaded?: number } | undefined>;
+};
+
+/** How far from a line a click still counts as being on it, in screen pixels. */
+const CLICK_TOLERANCE_PX = 10;
+
+/** How long to wait for tiles that are still loading when the user clicks. */
+const TILE_WAIT_MS = 3000;
+
 export class StreetViewDetectionCanvas {
-    // Detection configuration for each provider
-    private static providerConfigs: ProviderDetectionConfig[] = [
-        {
-            name: 'google',
-            urlPattern: 'googleapis.com',
-        },
-        {
-            name: 'bing',
-            urlPattern: 'virtualearth.net',
-        },
-        {
-            name: 'yandex',
-            urlPattern: 'yandex.net',
-        },
-        {
-            name: 'apple',
-            urlPattern: 'streetradar.app',
-        },
-        {
-            name: 'naver',
-            urlPattern: 'streetradar.app',
-        },
-        {
-            name: 'ja',
-            urlPattern: 'tiles.streetradar.app',
-        },
-    ];
-
-    /**
-     * Detects available Street View tiles at a given location
-     * Cleaned version without visual debug
-     */
     static async detectStreetViewAt(
         map: L.Map,
         latlng: L.LatLng,
-        activeProviders: string[]
+        activeProviders: LayerSlug[]
     ): Promise<StreetViewDetectionResult[]> {
-        const results: StreetViewDetectionResult[] = [];
-
-        // Only process active providers
-        const activeConfigs = this.providerConfigs.filter((config) =>
-            activeProviders.includes(config.name)
+        return Promise.all(
+            activeProviders.map(async (provider) => {
+                try {
+                    const layer = findLayer(map, provider);
+                    const closestPoint = layer && (await findCoverage(map, layer, latlng));
+                    return closestPoint
+                        ? { provider, available: true, closestPoint }
+                        : { provider, available: false };
+                } catch (error) {
+                    console.error(`Error during detection for ${provider}:`, error);
+                    return { provider, available: false };
+                }
+            })
         );
+    }
+}
 
-        // For each active provider
-        for (const config of activeConfigs) {
-            try {
-                // Initialize result for this provider
-                const result: StreetViewDetectionResult = {
-                    provider: config.name,
-                    available: false,
-                };
+function findLayer(map: L.Map, provider: LayerSlug): LayerInternals | null {
+    let found: LayerInternals | null = null;
+    map.eachLayer((layer) => {
+        if ((layer as CoverageLayer).provider === provider) found = layer as LayerInternals;
+    });
+    return found;
+}
 
-                // Specialized logic for Apple PMTiles Layer
-                if (config.name === 'apple') {
-                    // For Apple, since it now uses PMTiles, we consider it available when the layer is active
-                    // (similar to the new PMTiles architecture)
-                    result.available = true;
-                    result.closestPoint = latlng;
-                    result.distance = 0;
-                    result.tileUrl = 'Apple PMTiles Layer Active';
-                } else if (config.name === 'naver') {
-                    // For Naver, since it now uses PMTiles, we consider it available when the layer is active
-                    // (similar to the new PMTiles architecture)
-                    result.available = true;
-                    result.closestPoint = latlng;
-                    result.distance = 0;
-                    result.tileUrl = 'Naver PMTiles Layer Active';
-                } else if (config.name === 'ja') {
-                    // For ja.is, since it now uses PMTiles, we consider it available when the layer is active
-                    // (similar to Apple and Naver MVT layers)
-                    result.available = true;
-                    result.closestPoint = latlng;
-                    result.distance = 0;
-                    result.tileUrl = 'ja.is PMTiles Layer Active';
-                } else {
-                    // Standard logic for other providers
-                    const tileInfo = this.findTileForProvider(map, latlng, config);
-
-                    if (tileInfo) {
-                        // If a tile is found, consider the panorama available
-                        result.available = true;
-                        result.closestPoint = latlng; // Use click position as panorama position
-                        result.distance = 0;
-                        result.tileUrl = tileInfo.imgElement.src;
-                    }
-                }
-
-                results.push(result);
-            } catch (error) {
-                console.error(`Error during detection for ${config.name}:`, error);
-                results.push({
-                    provider: config.name,
-                    available: false,
-                });
-            }
-        }
-
-        return results;
+async function findCoverage(
+    map: L.Map,
+    layer: LayerInternals,
+    latlng: L.LatLng
+): Promise<L.LatLng | null> {
+    if (!probeAt(map, layer, latlng)?.tiles.every((tile) => tile.loaded)) {
+        await whenLoaded(layer);
     }
 
-    /**
-     * Finds the tile and image element for a specific provider
-     * at the click location - CLEANED VERSION
-     */
-    private static findTileForProvider(
-        map: L.Map,
-        latlng: L.LatLng,
-        config: ProviderDetectionConfig
-    ): {
-        imgElement: HTMLImageElement;
-        tileCoords: { x: number; y: number; z: number };
-        clickPositionOnTile: { x: number; y: number };
-    } | null {
-        let result: {
-            imgElement: HTMLImageElement;
-            tileCoords: { x: number; y: number; z: number };
-            clickPositionOnTile: { x: number; y: number };
-        } | null = null;
+    // Worked out again: the map may have been zoomed while the tiles loaded.
+    const probe = probeAt(map, layer, latlng);
+    if (!probe) return null;
+    const { zoom, center, radius, tileSize, tiles } = probe;
 
-        // Iterate through all layers on the map
-        map.eachLayer((layer: L.Layer) => {
-            // Check if it's a tile layer corresponding to the provider
-            const tileLayer = layer as L.TileLayer & {
-                _url?: string;
-                _tiles?: Record<
-                    string,
-                    {
-                        coords: { x: number; y: number; z: number };
-                        el: HTMLImageElement;
-                        complete: boolean;
-                    }
-                >;
-            };
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 2 * radius + 1;
+    const context = canvas.getContext('2d');
+    if (!context) return null;
 
-            if (
-                tileLayer._url &&
-                tileLayer._url.includes(config.urlPattern) &&
-                tileLayer._tiles &&
-                !result
-            ) {
-                const zoom = map.getZoom();
-
-                // Use Leaflet methods to convert directly
-                const point = map.project(latlng, zoom);
-                const tileCoords = {
-                    x: Math.floor(point.x / 256),
-                    y: Math.floor(point.y / 256),
-                    z: zoom,
-                };
-
-                // Find the tile in the layer cache
-                for (const key in tileLayer._tiles) {
-                    const tile = tileLayer._tiles[key];
-
-                    // If we find a tile that matches our coordinates
-                    if (
-                        tile.coords.x === tileCoords.x &&
-                        tile.coords.y === tileCoords.y &&
-                        tile.coords.z === tileCoords.z &&
-                        tile.el &&
-                        tile.el.complete
-                    ) {
-                        // Calculate click position inside the tile (in pixels)
-                        const clickPositionOnTile = {
-                            x: Math.floor(point.x % 256),
-                            y: Math.floor(point.y % 256),
-                        };
-
-                        result = {
-                            imgElement: tile.el,
-                            tileCoords,
-                            clickPositionOnTile,
-                        };
-
-                        return result;
-                    }
-                }
-            }
-            return null;
-        });
-
-        return result;
+    for (const { el, left, top } of tiles) {
+        // An image with no content, which is how an empty tile of ours ends up,
+        // would make drawImage throw.
+        if (el instanceof HTMLImageElement ? el.naturalWidth > 0 : el instanceof HTMLCanvasElement)
+            context.drawImage(el as CanvasImageSource, left, top, tileSize, tileSize);
     }
+
+    const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+    const offset = nearestCoveredPixel(pixels, radius);
+    return offset && map.unproject(center.add([offset.x, offset.y]), zoom);
+}
+
+/** The square to inspect around a click, and the layer's tiles that overlap it. */
+function probeAt(map: L.Map, layer: LayerInternals, latlng: L.LatLng) {
+    const zoom = layer._tileZoom;
+    if (zoom === undefined) return null;
+
+    const tileSize = layer.getTileSize().x;
+    const center = map.project(latlng, zoom).floor();
+    // Past its last zoom level a layer is stretched, so that one of its pixels
+    // covers several on screen.
+    const radius = Math.max(
+        1,
+        Math.round(CLICK_TOLERANCE_PX * map.getZoomScale(zoom, map.getZoom()))
+    );
+
+    const tiles = tilesAround(center, radius, tileSize).flatMap(({ x, y, left, top }) => {
+        const tile = layer._tiles[`${x}:${y}:${zoom}`];
+        return tile ? [{ ...tile, left, top }] : [];
+    });
+
+    return { zoom, tileSize, center, radius, tiles };
+}
+
+/** Resolves once the layer has nothing left to load, or after TILE_WAIT_MS. */
+function whenLoaded(layer: L.GridLayer): Promise<void> {
+    if (!layer.isLoading()) return Promise.resolve();
+
+    return new Promise((resolve) => {
+        const finish = () => {
+            clearTimeout(timer);
+            layer.off('load', finish);
+            resolve();
+        };
+        const timer = setTimeout(finish, TILE_WAIT_MS);
+        layer.on('load', finish);
+    });
 }

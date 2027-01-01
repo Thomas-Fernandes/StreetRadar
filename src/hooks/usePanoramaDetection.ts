@@ -109,9 +109,7 @@ export function usePanoramaDetection({ map, visibleLayers }: Options) {
 
                 // Anchor the bubble to the nearest actual panorama when there is
                 // one, so it does not float over empty road.
-                const found = results.find(
-                    (result: StreetViewDetectionResult) => result.available && result.closestPoint
-                );
+                const found = results.find((result) => result.available);
                 setDetectedPosition(found?.closestPoint ?? latlng);
             } catch (error) {
                 console.error('Error during panorama detection:', error);

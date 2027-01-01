@@ -18,6 +18,7 @@ import {
     Legend,
 } from 'chart.js';
 import { ChartFilters } from './ChartControls';
+import { formatCountry } from '@/lib/coverageData';
 
 // Register Chart.js components
 ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend);
@@ -97,10 +98,7 @@ const CountryBarChart: React.FC<CountryBarChartProps> = ({
             // Sort countries by total coverage (descending) - show ALL countries
             const sortedCountries = Object.entries(countryTotals)
                 .sort(([, a], [, b]) => b - a)
-                .map(([country, total]) => ({
-                    country: country.charAt(0).toUpperCase() + country.slice(1),
-                    total,
-                }));
+                .map(([country, total]) => ({ country, total }));
 
             return sortedCountries;
         },
@@ -365,7 +363,7 @@ const CountryBarChart: React.FC<CountryBarChartProps> = ({
                                     whiteSpace: 'nowrap',
                                 }}
                             >
-                                {countryData.country}
+                                {formatCountry(countryData.country)}
                             </div>
 
                             {/* Progress bar */}

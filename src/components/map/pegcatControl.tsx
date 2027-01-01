@@ -18,6 +18,23 @@ interface PegcatControlProps {
     onMapClick: (latlng: L.LatLng) => void;
 }
 
+/**
+ * Ignores the click a browser fires after a mouse drag.
+ *
+ * It lands on the map, because the map contains both the button the drag started
+ * on and the place it ended, and a click on the map closes an open bubble: the
+ * one the drop has just opened. It comes right after `pointerup`, if at all, so
+ * the listener does not outlive the current task.
+ */
+function swallowNextClick() {
+    const swallow = (event: MouseEvent) => {
+        event.preventDefault();
+        event.stopPropagation();
+    };
+    window.addEventListener('click', swallow, { capture: true, once: true });
+    setTimeout(() => window.removeEventListener('click', swallow, { capture: true }), 0);
+}
+
 const PegcatControl: React.FC<PegcatControlProps> = ({
     map,
     minZoom = 16,
@@ -52,7 +69,7 @@ const PegcatControl: React.FC<PegcatControlProps> = ({
 
     // Start drag
     const startDrag = useCallback(
-        (e: MouseEvent) => {
+        (e: PointerEvent) => {
             if (!map || pegcatState !== 'ready') return;
 
             e.preventDefault();
@@ -68,7 +85,7 @@ const PegcatControl: React.FC<PegcatControlProps> = ({
                 y: e.clientY,
             });
 
-            const moveWithCursor = (event: MouseEvent) => {
+            const moveWithCursor = (event: PointerEvent) => {
                 // Mark that we moved (so it's really a drag)
                 isDraggingRef.current = true;
 
@@ -78,26 +95,30 @@ const PegcatControl: React.FC<PegcatControlProps> = ({
                 });
             };
 
-            const finishDrag = (event: MouseEvent) => {
+            const finishDrag = (event: PointerEvent) => {
                 setPegcatState('ready');
                 setDragPosition(null);
 
-                // If we really dragged, perform the drop
-                if (isDraggingRef.current && map) {
-                    const point = L.point(event.clientX, event.clientY);
-                    const latlng = map.containerPointToLatLng(point);
-                    onPegcatDrop(latlng);
+                // If we really dragged, perform the drop. The browser cancels the
+                // pointer when it takes the gesture over, which is not a drop.
+                if (isDraggingRef.current && event.type === 'pointerup') {
+                    swallowNextClick();
+                    // Takes the map's own position into account: the page can be
+                    // scrolled, so it is not always in the corner of the window.
+                    onPegcatDrop(map.mouseEventToLatLng(event));
                 }
 
                 // Reset flag
                 isDraggingRef.current = false;
 
-                document.removeEventListener('mouseup', finishDrag);
-                document.removeEventListener('mousemove', moveWithCursor);
+                document.removeEventListener('pointerup', finishDrag);
+                document.removeEventListener('pointercancel', finishDrag);
+                document.removeEventListener('pointermove', moveWithCursor);
             };
 
-            document.addEventListener('mouseup', finishDrag);
-            document.addEventListener('mousemove', moveWithCursor);
+            document.addEventListener('pointerup', finishDrag);
+            document.addEventListener('pointercancel', finishDrag);
+            document.addEventListener('pointermove', moveWithCursor);
         },
         [map, pegcatState, onPegcatDrop]
     );
@@ -233,12 +254,8 @@ const PegcatControl: React.FC<PegcatControlProps> = ({
         // Update tooltip text
         tooltip.textContent = pegcatState === 'stop' ? 'Please zoom in' : "I'm ready !";
 
-        // Event handler for drag
-        if (pegcatState === 'ready') {
-            button.onmousedown = startDrag;
-        } else {
-            button.onmousedown = null;
-        }
+        // Pointer events cover mouse, touch and pen alike
+        button.onpointerdown = pegcatState === 'ready' ? startDrag : null;
     }, [pegcatState, getPegcatImage, startDrag]);
 
     return (

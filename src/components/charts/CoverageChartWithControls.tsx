@@ -11,6 +11,7 @@ import React, { useState } from 'react';
 import DualBarCharts from './DualBarCharts';
 import TimelineChart from './TimelineChart';
 import ChartControls, { ChartFilters } from './ChartControls';
+import { formatCountry } from '@/lib/coverageData';
 
 interface CoverageChartWithControlsProps {
     height?: number;
@@ -62,7 +63,7 @@ const CoverageChartWithControls: React.FC<CoverageChartWithControlsProps> = ({
             <div className="timeline-chart-section">
                 <h3 className="chart-section-title">
                     {selectedCountry
-                        ? `${selectedCountry} - Coverage Evolution Over Time`
+                        ? `${formatCountry(selectedCountry)} - Coverage Evolution Over Time`
                         : 'Coverage Evolution Over Time'}
                 </h3>
                 <TimelineChart

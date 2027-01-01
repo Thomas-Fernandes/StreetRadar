@@ -24,6 +24,7 @@ import {
 } from 'chart.js';
 import 'chartjs-adapter-date-fns';
 import { ChartFilters } from './ChartControls';
+import { formatCountry, monthKey } from '@/lib/coverageData';
 
 // Register Chart.js components
 ChartJS.register(
@@ -118,8 +119,7 @@ const TimelineChart: React.FC<TimelineChartProps> = ({
             const monthlyTotals: { [key: string]: number } = {};
 
             filteredData.forEach((item) => {
-                const date = new Date(item.year, item.month - 1, 1);
-                const dateKey = date.toISOString().substring(0, 7); // YYYY-MM format
+                const dateKey = monthKey(item.year, item.month);
 
                 if (!monthlyTotals[dateKey]) {
                     monthlyTotals[dateKey] = 0;
@@ -151,7 +151,7 @@ const TimelineChart: React.FC<TimelineChartProps> = ({
 
             // Dynamic labels based on metric and country selection
             const isPanoramas = filters?.metric === 'panoramas';
-            const countryPrefix = selectedCountry ? `${selectedCountry} - ` : '';
+            const countryPrefix = selectedCountry ? `${formatCountry(selectedCountry)} - ` : '';
             const totalLabel = isPanoramas
                 ? `${countryPrefix}Total Panoramas`
                 : `${countryPrefix}Total Coverage`;
@@ -244,7 +244,7 @@ const TimelineChart: React.FC<TimelineChartProps> = ({
                 display: !!title,
                 text:
                     title ||
-                    `${selectedCountry ? `${selectedCountry} - ` : ''}${filters?.metric === 'panoramas' ? 'Panoramas' : 'Coverage'} Evolution Timeline`,
+                    `${selectedCountry ? `${formatCountry(selectedCountry)} - ` : ''}${filters?.metric === 'panoramas' ? 'Panoramas' : 'Coverage'} Evolution Timeline`,
                 font: {
                     family: 'var(--font-geist-sans, sans-serif)',
                     size: 20,
@@ -439,7 +439,13 @@ const TimelineChart: React.FC<TimelineChartProps> = ({
                 padding: '10px 0',
             }}
         >
-            {chartData && <Line data={chartData} options={options} />}
+            {chartData && (
+                <Line
+                    data={chartData}
+                    options={options}
+                    aria-label="Line chart of coverage over time, cumulative and per month"
+                />
+            )}
         </div>
     );
 };

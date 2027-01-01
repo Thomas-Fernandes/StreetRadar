@@ -11,7 +11,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { readMapHash, useMapUrlState } from '@/hooks/useMapUrlState';
-import { LAYER_KEY_TO_SLUG, type Basemap, type LayerSlug } from '@/lib/mapUrlState';
+import { BASEMAPS, LAYER_KEY_TO_SLUG, type Basemap, type LayerSlug } from '@/lib/mapUrlState';
 import { isProviderEnabled } from '@/lib/site';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -25,6 +25,13 @@ import { useProviderWarnings } from '@/hooks/useProviderWarnings';
 import { useMapUI } from '@/hooks/useMapUI';
 import { usePanoramaDetection } from '@/hooks/usePanoramaDetection';
 import Image from 'next/image';
+
+const BASEMAP_NAMES: Record<Basemap, string> = {
+    osm: 'OpenStreetMap',
+    carto: 'CARTO',
+    satellite: 'Satellite',
+    none: 'None',
+};
 
 /**
  * Props accepted by the MapContainer component
@@ -43,6 +50,8 @@ export default function MapContainer({
 }: MapContainerProps) {
     // Reference to the map's DOM container
     const mapRef = useRef<HTMLDivElement>(null);
+    // The map and the controls laid over it
+    const wrapperRef = useRef<HTMLDivElement>(null);
     // Leaflet map instance
     const [mapInstance, setMapInstance] = useState<L.Map | null>(null);
 
@@ -309,6 +318,22 @@ export default function MapContainer({
         };
     }, [mapInstance]);
 
+    // Tell the CSS how tall the attribution is, so that the basemap selector sits
+    // above it. It grows with every layer switched on, and wraps on a phone.
+    useEffect(() => {
+        const attribution = mapInstance?.attributionControl.getContainer();
+        if (!attribution) return;
+
+        const observer = new ResizeObserver(() => {
+            wrapperRef.current?.style.setProperty(
+                '--attribution-height',
+                `${attribution.offsetHeight}px`
+            );
+        });
+        observer.observe(attribution);
+        return () => observer.disconnect();
+    }, [mapInstance]);
+
     // Function to toggle layer visibility
     const toggleLayer = (layer: keyof typeof visibleLayers) => {
         // Only when switching a layer on, and only the first time for that provider.
@@ -320,15 +345,6 @@ export default function MapContainer({
             ...prev,
             [layer]: !prev[layer],
         }));
-    };
-
-    // Handle checkbox click without propagation to parent
-    const handleCheckboxClick = (
-        e: React.MouseEvent<HTMLInputElement>,
-        layer: keyof typeof visibleLayers
-    ) => {
-        e.stopPropagation(); // Stop propagation to prevent double toggle
-        toggleLayer(layer);
     };
 
     // Function to change basemap
@@ -362,34 +378,33 @@ export default function MapContainer({
     };
 
     return (
-        <div style={{ height: '100vh', width: '100%', position: 'relative' }}>
+        <div ref={wrapperRef} style={{ height: '100vh', width: '100%', position: 'relative' }}>
             {/* Map container */}
             <div ref={mapRef} style={{ height: '100%', width: '100%' }} />
 
             {/* Custom layer control with improved design */}
             {mapInstance && (
                 <div className={`control-panel ${isStatisticsPanelOpen ? 'stats-open' : ''}`}>
-                    <div
+                    <button
+                        type="button"
+                        aria-expanded={!isPanelCollapsed}
                         className={`control-panel-header ${isPanelCollapsed ? 'collapsed' : ''}`}
                         onClick={togglePanel}
                     >
                         <span>Street View Layers</span>
-                        <div className="header-icon-container">
+                        <span className="header-icon-container" aria-hidden="true">
                             <span className="header-map-icon">🗺️</span>
                             <span
                                 className={`arrow-icon ${isPanelCollapsed ? 'collapsed' : ''}`}
                             ></span>
-                        </div>
-                    </div>
+                        </span>
+                    </button>
 
                     <div className={`controls-container ${isPanelCollapsed ? 'collapsed' : ''}`}>
                         {providers.map((provider) => (
-                            <div
+                            <label
                                 key={provider.key}
                                 className={`control-item ${visibleLayers[provider.key as keyof typeof visibleLayers] ? 'active' : ''}`}
-                                onClick={() =>
-                                    toggleLayer(provider.key as keyof typeof visibleLayers)
-                                }
                                 style={{
                                     display: 'flex',
                                     alignItems: 'center',
@@ -409,15 +424,7 @@ export default function MapContainer({
                                     ...(visibleLayers[
                                         provider.key as keyof typeof visibleLayers
                                     ] && {
-                                        background: `rgba(${
-                                            provider.color === '#4285F4'
-                                                ? '66, 133, 244'
-                                                : provider.color === '#8661C5'
-                                                  ? '134, 97, 197'
-                                                  : provider.color === '#e74c3c'
-                                                    ? '231, 76, 60'
-                                                    : '134, 97, 197'
-                                        }, 0.1)`,
+                                        background: `${provider.color}1a`, // 10% opacity
                                         boxShadow: '0 2px 8px rgba(0, 0, 0, 0.05)',
                                     }),
                                 }}
@@ -450,7 +457,12 @@ export default function MapContainer({
                                 >
                                     <Image
                                         src={provider.logo}
-                                        alt={`${provider.shortName} Logo`}
+                                        // Part of the checkbox's name: "Google Street View"
+                                        alt={
+                                            provider.shortName === provider.name
+                                                ? ''
+                                                : provider.shortName
+                                        }
                                         width={20}
                                         height={20}
                                     />
@@ -476,13 +488,7 @@ export default function MapContainer({
                                                 provider.key as keyof typeof visibleLayers
                                             ]
                                         }
-                                        onChange={() => {}} // Controlled by parent div click
-                                        onClick={(e) =>
-                                            handleCheckboxClick(
-                                                e,
-                                                provider.key as keyof typeof visibleLayers
-                                            )
-                                        }
+                                        onChange={() => toggleLayer(provider.key)}
                                         style={{
                                             width: '16px',
                                             height: '16px',
@@ -508,7 +514,7 @@ export default function MapContainer({
                                 >
                                     {provider.name}
                                 </span>
-                            </div>
+                            </label>
                         ))}
                     </div>
                 </div>
@@ -522,39 +528,30 @@ export default function MapContainer({
             {/* Custom basemap selector */}
             {mapInstance && (
                 <div className={`basemap-selector ${isBasemapSelectorOpen ? 'open' : ''}`}>
-                    <div className="basemap-selector-header" onClick={toggleBasemapSelector}>
+                    <button
+                        type="button"
+                        aria-expanded={isBasemapSelectorOpen}
+                        className="basemap-selector-header"
+                        onClick={toggleBasemapSelector}
+                    >
                         <span>Base Map</span>
-                        <span className="basemap-arrow"></span>
-                    </div>
+                        <span className="basemap-arrow" aria-hidden="true"></span>
+                    </button>
                     <div className="basemap-options">
-                        <div
-                            className={`basemap-option ${currentBasemap === 'osm' ? 'active' : ''}`}
-                            onClick={() => changeBasemap('osm')}
-                        >
-                            <div className="basemap-option-icon basemap-icon-osm"></div>
-                            <span>OpenStreetMap</span>
-                        </div>
-                        <div
-                            className={`basemap-option ${currentBasemap === 'carto' ? 'active' : ''}`}
-                            onClick={() => changeBasemap('carto')}
-                        >
-                            <div className="basemap-option-icon basemap-icon-carto"></div>
-                            <span>CARTO</span>
-                        </div>
-                        <div
-                            className={`basemap-option ${currentBasemap === 'satellite' ? 'active' : ''}`}
-                            onClick={() => changeBasemap('satellite')}
-                        >
-                            <div className="basemap-option-icon basemap-icon-satellite"></div>
-                            <span>Satellite</span>
-                        </div>
-                        <div
-                            className={`basemap-option ${currentBasemap === 'none' ? 'active' : ''}`}
-                            onClick={() => changeBasemap('none')}
-                        >
-                            <div className="basemap-option-icon basemap-icon-none"></div>
-                            <span>None</span>
-                        </div>
+                        {BASEMAPS.map((basemap) => (
+                            <button
+                                type="button"
+                                key={basemap}
+                                aria-pressed={currentBasemap === basemap}
+                                className={`basemap-option ${currentBasemap === basemap ? 'active' : ''}`}
+                                onClick={() => changeBasemap(basemap)}
+                            >
+                                <span
+                                    className={`basemap-option-icon basemap-icon-${basemap}`}
+                                ></span>
+                                <span>{BASEMAP_NAMES[basemap]}</span>
+                            </button>
+                        ))}
                     </div>
                 </div>
             )}

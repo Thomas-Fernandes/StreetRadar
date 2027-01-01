@@ -71,7 +71,8 @@ Chunks are cached for a year, so never overwrite them. New data gets a new
 archive id:
 
 1.  In `src/services/tileArchives.ts`, set the new id, exactly 10 characters
-    (`naver-2608`), and the new size in bytes.
+    (`naver-2608`), the new size in bytes, and the last zoom level (byte 101 of the
+    file: `od -An -tu1 -j101 -N1 <archive.pmtiles>`).
 2.  Add that id to `cloudflare/tiles-waf.json`, next to the old one, and update the
     live rule. The site still reads the old chunks at this point.
 3.  Upload, before anything can request the new chunks. A missing chunk's "not

@@ -129,6 +129,8 @@ export class NaverPMTilesLayerNew extends L.TileLayer {
 export function createNaverPMTilesLayer(options?: NaverPMTilesLayerOptions): NaverPMTilesLayerNew {
     return new NaverPMTilesLayerNew({
         maxZoom: 19,
+        // Without this the layer vanishes past the archive's last zoom level.
+        maxNativeZoom: TILE_ARCHIVES.naver.maxZoom,
         opacity: 0.9,
         pane: 'overlayPane',
         ...options,

@@ -28,12 +28,14 @@ export interface TileArchive {
     id: string;
     /** Size of the archive in bytes, before cutting. */
     size: number;
+    /** Last zoom level in the archive. Beyond it the map enlarges these tiles. */
+    maxZoom: number;
 }
 
 export const TILE_ARCHIVES = {
-    apple: { id: 'apple-2506', size: 6_221_493_285 },
-    naver: { id: 'naver-2509', size: 9_252_567_760 },
-    ja: { id: 'ja360-2509', size: 884_115_233 },
+    apple: { id: 'apple-2506', size: 6_221_493_285, maxZoom: 14 },
+    naver: { id: 'naver-2509', size: 9_252_567_760, maxZoom: 16 },
+    ja: { id: 'ja360-2509', size: 884_115_233, maxZoom: 16 },
 } satisfies Record<string, TileArchive>;
 
 export function chunkCount(archive: TileArchive): number {
