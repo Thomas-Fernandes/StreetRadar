@@ -15,7 +15,7 @@ import { RasterPMTilesLayer } from './rasterPMTilesLayer';
 import type { CoverageLayer } from './streetViewDetectionCanvas';
 import { TILE_ARCHIVES } from './tileArchives';
 import { VectorPMTilesLayer } from './vectorPMTilesLayer';
-import { createYandexTileLayer } from './yandexTileLayer';
+import { YandexTileLayer } from './yandexTileLayer';
 
 // Requested from the providers themselves. These addresses come from watching
 // what their own maps load.
@@ -31,8 +31,8 @@ const credit = (url: string, name: string) =>
 
 const shared = { maxZoom: 19, opacity: 0.9, pane: 'overlayPane' };
 
-// Click detection reads the tiles' pixels, which needs the remote ones loaded
-// with CORS.
+// Click detection reads the tiles' pixels, which needs the images loaded from
+// another site to be requested with CORS.
 const remote = { ...shared, crossOrigin: true };
 
 const createLayer: Record<LayerSlug, () => CoverageLayer> = {
@@ -50,8 +50,8 @@ const createLayer: Record<LayerSlug, () => CoverageLayer> = {
             ),
         }),
     yandex: () =>
-        createYandexTileLayer(YANDEX_URL, {
-            ...remote,
+        new YandexTileLayer(YANDEX_URL, {
+            ...shared,
             attribution: credit('https://yandex.com/maps/', 'Yandex Panoramas'),
         }),
     apple: () =>
