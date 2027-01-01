@@ -37,27 +37,26 @@ const CLICK_TOLERANCE_PX = 10;
 /** How long to wait for tiles that are still loading when the user clicks. */
 const TILE_WAIT_MS = 3000;
 
-export class StreetViewDetectionCanvas {
-    static async detectStreetViewAt(
-        map: L.Map,
-        latlng: L.LatLng,
-        activeProviders: LayerSlug[]
-    ): Promise<StreetViewDetectionResult[]> {
-        return Promise.all(
-            activeProviders.map(async (provider) => {
-                try {
-                    const layer = findLayer(map, provider);
-                    const closestPoint = layer && (await findCoverage(map, layer, latlng));
-                    return closestPoint
-                        ? { provider, available: true, closestPoint }
-                        : { provider, available: false };
-                } catch (error) {
-                    console.error(`Error during detection for ${provider}:`, error);
-                    return { provider, available: false };
-                }
-            })
-        );
-    }
+/** One result per provider, in the order given. */
+export async function detectPanoramasAt(
+    map: L.Map,
+    latlng: L.LatLng,
+    providers: LayerSlug[]
+): Promise<StreetViewDetectionResult[]> {
+    return Promise.all(
+        providers.map(async (provider) => {
+            try {
+                const layer = findLayer(map, provider);
+                const closestPoint = layer && (await findCoverage(map, layer, latlng));
+                return closestPoint
+                    ? { provider, available: true, closestPoint }
+                    : { provider, available: false };
+            } catch (error) {
+                console.error(`Error during detection for ${provider}:`, error);
+                return { provider, available: false };
+            }
+        })
+    );
 }
 
 function findLayer(map: L.Map, provider: LayerSlug): LayerInternals | null {

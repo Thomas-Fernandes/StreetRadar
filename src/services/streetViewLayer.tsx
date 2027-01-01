@@ -1,182 +1,96 @@
 /**
  * StreetViewLayer.tsx
  *
- * React component to manage the display of Street View coverage layers on the map.
- *
- * This component is responsible for adding and removing tile layers
- * representing Street View coverage from different providers (Google, Apple, etc.)
- * on the Leaflet map. It manages layer visibility state and handles cleaning up
- * resources when properties change or when the component is unmounted.
- *
- * It has no visual rendering of its own (returns null) as it directly manipulates
- * the Leaflet map instance through its effects.
+ * Puts one provider's coverage on the map while it is visible, and takes it off
+ * afterwards. Renders nothing itself.
  */
 
 'use client';
 
 import { useEffect } from 'react';
-import type { LayerSlug } from '@/lib/mapUrlState';
 import L from 'leaflet';
-import { StreetViewService } from '@/services/streetViewService';
-import { createBingTileLayer } from './bingTileLayer';
-import { createYandexTileLayer } from './yandexTileLayer';
-import { createJaPMTilesLayer } from './jaPMTilesLayer';
-import { createApplePMTilesLayer } from './applePMTilesLayerNew';
-import { createNaverPMTilesLayer } from './naverPMTilesLayerNew';
+import type { LayerSlug } from '@/lib/mapUrlState';
+import { BingTileLayer } from './bingTileLayer';
+import { RasterPMTilesLayer } from './rasterPMTilesLayer';
 import type { CoverageLayer } from './streetViewDetectionCanvas';
+import { TILE_ARCHIVES } from './tileArchives';
+import { VectorPMTilesLayer } from './vectorPMTilesLayer';
+import { createYandexTileLayer } from './yandexTileLayer';
 
-/**
- * Properties for the StreetViewLayer component
- * @property map - The Leaflet map instance
- * @property provider - The Street View provider to display
- * @property visible - Whether the layer should be visible or not
- */
+// Requested from the providers themselves. These addresses come from watching
+// what their own maps load.
+const GOOGLE_URL =
+    'https://maps.googleapis.com/maps/vt?pb=!1m7!8m6!1m3!1i{z}!2i{x}!3i{y}!2i9!3x1!2m8!1e2!2ssvv!4m2!1scc!2s*211m3*211e2*212b1*213e2*212b1*214b1!4m2!1ssvl!2s*211b0*212b1!3m8!2sen!3sus!5e1105!12m4!1e68!2m2!1sset!2sRoadmap!4e0!5m4!1e0!8m2!1e1!1e1!6m6!1e12!2i2!11e0!39b0!44e0!50e0';
+const BING_URL =
+    'https://t.ssl.ak.dynamic.tiles.virtualearth.net/comp/ch/{q}?mkt=fr-FR&it=Z,HC&n=t&og=2651&sv=9.36';
+const YANDEX_URL =
+    'https://04.core-stv-renderer.maps.yandex.net/2.x/tiles?l=stv,sta&x={x}&y={y}&z={z}&scale=1&v=2025.04.14.22.49-1_25.04.11-0-24374&lang=en_UA&format=png&client_id=yandex-web-maps';
+
+const credit = (url: string, name: string) =>
+    `&copy; <a href="${url}" target="_blank" rel="noopener noreferrer">${name}</a>`;
+
+const shared = { maxZoom: 19, opacity: 0.9, pane: 'overlayPane' };
+
+// Click detection reads the tiles' pixels, which needs the remote ones loaded
+// with CORS.
+const remote = { ...shared, crossOrigin: true };
+
+const createLayer: Record<LayerSlug, () => CoverageLayer> = {
+    google: () =>
+        L.tileLayer(GOOGLE_URL, {
+            ...remote,
+            attribution: credit('https://www.google.com/streetview/', 'Google Street View'),
+        }),
+    bing: () =>
+        new BingTileLayer(BING_URL, {
+            ...remote,
+            attribution: credit(
+                'https://www.bing.com/maps/streetside',
+                'Microsoft Bing Streetside'
+            ),
+        }),
+    yandex: () =>
+        createYandexTileLayer(YANDEX_URL, {
+            ...remote,
+            attribution: credit('https://yandex.com/maps/', 'Yandex Panoramas'),
+        }),
+    apple: () =>
+        new VectorPMTilesLayer(
+            TILE_ARCHIVES.apple,
+            { color: '#e74c3c', width: 2, opacity: 0.8 },
+            { ...shared, attribution: credit('https://maps.apple.com', 'Apple Look Around') }
+        ),
+    naver: () =>
+        new RasterPMTilesLayer(TILE_ARCHIVES.naver, {
+            ...shared,
+            attribution: credit('https://map.naver.com', 'Naver Street View'),
+        }),
+    ja: () =>
+        new RasterPMTilesLayer(TILE_ARCHIVES.ja, {
+            ...shared,
+            attribution: credit('https://ja.is', 'Já 360'),
+        }),
+};
+
 interface StreetViewLayerProps {
-    map: L.Map | null;
+    map: L.Map;
     provider: LayerSlug;
     visible: boolean;
 }
 
-/**
- * Gets the appropriate attribution for each provider
- * @param provider - The Street View provider
- * @returns The HTML attribution string
- */
-const getAttribution = (provider: string): string => {
-    switch (provider) {
-        case 'google':
-            return '&copy; <a href="https://www.google.com/streetview/" target="_blank" rel="noopener noreferrer">Google Street View</a>';
-        case 'bing':
-            return '&copy; <a href="https://www.bing.com/maps/streetside" target="_blank" rel="noopener noreferrer">Microsoft Bing Streetside</a>';
-        case 'yandex':
-            return '&copy; <a href="https://yandex.com/maps/" target="_blank" rel="noopener noreferrer">Yandex Panoramas</a>';
-        case 'apple':
-            return '&copy; <a href="https://maps.apple.com" target="_blank" rel="noopener noreferrer">Apple Look Around</a>';
-        case 'naver':
-            return '&copy; <a href="https://map.naver.com" target="_blank" rel="noopener noreferrer">Naver Street View</a>';
-        case 'ja':
-            return '&copy; <a href="https://ja.is" target="_blank" rel="noopener noreferrer">Já 360</a>';
-        default:
-            return '';
-    }
-};
-
-/**
- * Component that adds a tile layer representing Street View coverage
- * from a specific provider to the Leaflet map.
- */
-const StreetViewLayer: React.FC<StreetViewLayerProps> = ({ map, provider, visible }) => {
+export default function StreetViewLayer({ map, provider, visible }: StreetViewLayerProps) {
     useEffect(() => {
-        // Do nothing if the map is not initialized
-        if (!map) return;
+        if (!visible) return;
 
-        // Variable to store the reference to the created layer
-        let tileLayer: CoverageLayer | null = null;
+        const layer = createLayer[provider]();
+        // Lets click detection find this provider's tiles.
+        layer.provider = provider;
+        layer.addTo(map);
 
-        // Get attribution for this provider
-        const attribution = getAttribution(provider);
-
-        // Select appropriate URL based on provider
-        if (visible) {
-            switch (provider) {
-                case 'google':
-                    // crossOrigin on the three remote layers: click detection reads
-                    // the tiles' pixels, which needs them loaded with CORS.
-                    tileLayer = L.tileLayer(StreetViewService.getGoogleStreetViewTileUrl(), {
-                        crossOrigin: true,
-                        maxZoom: 19,
-                        opacity: 0.9,
-                        pane: 'overlayPane',
-                        attribution: attribution,
-                    });
-                    break;
-                case 'bing':
-                    // Use our custom TileLayer for Bing that handles quadkeys
-                    tileLayer = createBingTileLayer(StreetViewService.getBingStreetsideTileUrl(), {
-                        crossOrigin: true,
-                        maxZoom: 19,
-                        opacity: 0.9,
-                        pane: 'overlayPane',
-                        attribution: attribution,
-                    });
-                    break;
-                case 'yandex':
-                    tileLayer = createYandexTileLayer(
-                        StreetViewService.getYandexPanoramasTileUrl(),
-                        {
-                            crossOrigin: true,
-                            maxZoom: 19,
-                            opacity: 0.9,
-                            pane: 'overlayPane',
-                            attribution: attribution,
-                        }
-                    );
-                    break;
-                // Braces around the bodies below: a `const` in a bare case is
-                // scoped to the whole switch, so a sibling case can reach it in
-                // its temporal dead zone and throw at runtime.
-                case 'apple': {
-                    // Use custom PMTiles layer for Apple
-                    const appleUrl = StreetViewService.getAppleLookAroundTileUrl();
-                    if (appleUrl === 'APPLE_PMTILES_LAYER') {
-                        tileLayer = createApplePMTilesLayer({
-                            opacity: 0.9,
-                            pane: 'overlayPane',
-                            attribution: attribution,
-                            style: {
-                                color: '#e74c3c',
-                                weight: 2,
-                                opacity: 0.8,
-                            },
-                        });
-                    }
-                    break;
-                }
-                case 'naver': {
-                    // Use custom PMTiles layer for Naver
-                    const naverUrl = StreetViewService.getNaverStreetViewTileUrl();
-                    if (naverUrl === 'NAVER_PMTILES_LAYER') {
-                        tileLayer = createNaverPMTilesLayer({
-                            opacity: 0.9,
-                            pane: 'overlayPane',
-                            attribution: attribution,
-                        });
-                    }
-                    break;
-                }
-                case 'ja': {
-                    // Use custom PMTiles layer for ja.is
-                    const jaUrl = StreetViewService.getJaIsTileUrl();
-                    if (jaUrl === 'JA_PMTILES_LAYER') {
-                        tileLayer = createJaPMTilesLayer({
-                            opacity: 0.9,
-                            pane: 'overlayPane',
-                            attribution: attribution,
-                        });
-                    }
-                    break;
-                }
-            }
-
-            // Add layer to map if it was created
-            if (tileLayer) {
-                // Lets click detection find this provider's tiles.
-                tileLayer.provider = provider;
-                tileLayer.addTo(map);
-            }
-        }
-
-        // Cleanup function executed on unmount or dependency changes
         return () => {
-            // Remove layer from map if it exists
-            if (tileLayer && map.hasLayer(tileLayer)) {
-                map.removeLayer(tileLayer);
-            }
+            layer.remove();
         };
-    }, [map, provider, visible]); // Effect dependencies
+    }, [map, provider, visible]);
 
-    // This component renders nothing directly in the DOM
     return null;
-};
-
-export default StreetViewLayer;
+}

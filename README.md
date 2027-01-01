@@ -50,9 +50,9 @@ streetradar/
 │   │   ├── layout/           # Site header and footer
 │   │   └── seo/              # Structured data
 │   ├── services/             # Provider logic and APIs
-│   │   ├── streetViewService.ts      # Provider tile URLs
-│   │   ├── panoramaService.ts        # Panorama detection
-│   │   └── appleLookAroundService.ts # Apple-specific logic
+│   │   ├── streetViewLayer.tsx          # Provider tile layers
+│   │   ├── streetViewDetectionCanvas.ts # Panorama detection
+│   │   └── tileArchives.ts              # Tile archives we host
 │   ├── hooks/                # Custom React hooks
 │   ├── lib/                  # Utilities and configurations
 │   └── styles/               # Global styles and themes

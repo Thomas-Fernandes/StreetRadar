@@ -8,10 +8,11 @@
 'use client';
 
 import React from 'react';
+import type { Metric } from '@/lib/coverageData';
 
 export interface ChartFilters {
     provider: string;
-    metric: 'distance' | 'panoramas';
+    metric: Metric;
 }
 
 interface ChartControlsProps {

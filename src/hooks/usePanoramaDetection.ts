@@ -14,8 +14,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { activeProviderIds } from '@/lib/mapUrlState';
 import type L from 'leaflet';
-import { PanoramaService } from '@/services/panoramaService';
-import type { StreetViewDetectionResult } from '@/services/streetViewDetectionCanvas';
+import {
+    detectPanoramasAt,
+    type StreetViewDetectionResult,
+} from '@/services/streetViewDetectionCanvas';
 
 /** How long the transient click marker stays before fading out. */
 const CLICK_MARKER_TIMEOUT_MS = 5000;
@@ -98,11 +100,10 @@ export function usePanoramaDetection({ map, visibleLayers }: Options) {
             setIsDetecting(true);
 
             try {
-                const results = await PanoramaService.detectPanoramasAt(
+                const results = await detectPanoramasAt(
                     map,
                     latlng,
-                    activeProviderIds(visibleLayers),
-                    { method: 'canvas' }
+                    activeProviderIds(visibleLayers)
                 );
 
                 setDetectionResults(results);
