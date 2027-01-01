@@ -1,99 +1,83 @@
 /**
  * yandexTileLayer.ts
  *
- * Leaflet TileLayer extension specific to Yandex Panoramas.
- *
- * This class extends Leaflet's standard TileLayer to handle
- * the EPSG:3395 projection used by Yandex. It performs the necessary
- * conversions between coordinate systems to correctly display
- * Yandex panorama coverage tiles on the map.
- *
- * The main complexity comes from the fact that Yandex uses a slightly
- * different Mercator projection (EPSG:3395) than the one used by Leaflet (EPSG:3857).
+ * Leaflet layer for Yandex Panoramas, whose tiles use another projection than
+ * the map. See yandexProjection.ts.
  */
 
 import L from 'leaflet';
-import proj4 from 'proj4';
+import { yandexStrip } from '@/lib/yandexProjection';
 
-// Define necessary projections for conversion
-proj4.defs(
-    'EPSG:3857',
-    '+proj=merc +a=6378137 +b=6378137 +lat_ts=0.0 +lon_0=0.0 +x_0=0.0 +y_0=0 +k=1.0 +units=m +nadgrids=@null +no_defs'
-);
-proj4.defs('EPSG:3395', '+proj=merc +lon_0=0 +k=1 +x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs');
+/** Enough for a large screen, so that neighbours share what they have in common. */
+const MAX_KEPT_TILES = 150;
 
-/**
- * Type for YandexTileLayer options
- */
-export type YandexTileLayerOptions = L.TileLayerOptions;
+/** Takes a URL with `{x}`, `{y}` and `{z}` in Yandex's grid. */
+export class YandexTileLayer extends L.GridLayer {
+    private readonly tiles = new Map<string, Promise<ImageBitmap | null>>();
 
-/**
- * Class to create a Yandex Panoramas tile layer with EPSG:3395 projection support
- */
-export class YandexTileLayer extends L.TileLayer {
-    private urlTemplate: string;
-
-    constructor(urlTemplate: string, options?: YandexTileLayerOptions) {
-        super(urlTemplate, options);
-        this.urlTemplate = urlTemplate;
+    constructor(
+        private readonly urlTemplate: string,
+        options?: L.GridLayerOptions
+    ) {
+        super(options);
     }
 
-    /**
-     * Overridden from parent class to handle projection conversion
-     *
-     * This method converts standard tile coordinates (EPSG:3857)
-     * to the system used by Yandex (EPSG:3395) before building the URL.
-     */
-    getTileUrl(coords: L.Coords): string {
-        const z = coords.z;
-        let x = coords.x;
-        let y = coords.y;
+    createTile(coords: L.Coords, done: L.DoneCallback): HTMLElement {
+        const tile = document.createElement('canvas');
+        tile.width = this.getTileSize().x;
+        tile.height = this.getTileSize().y;
 
-        // For low zooms, the difference between projections is negligible
-        if (z < 5) {
-            return L.Util.template(this.urlTemplate, { x, y, z });
+        this.drawTile(tile, coords).then(
+            () => done(undefined, tile),
+            (error) => {
+                console.error('Error loading Yandex tile:', error);
+                done(error, tile);
+            }
+        );
+        return tile;
+    }
+
+    private async drawTile(canvas: HTMLCanvasElement, { x, y, z }: L.Coords): Promise<void> {
+        const size = canvas.width;
+        const { rows, top, height } = yandexStrip(y, z, size);
+        const images = await Promise.all(rows.map((row) => this.getYandexTile(x, row, z)));
+        if (images.every((image) => image === null)) return;
+
+        // Put Yandex's tiles together first, then cut the strip out in one go:
+        // drawn separately, they would leave a faint line where they meet.
+        const column = document.createElement('canvas');
+        column.width = size;
+        column.height = size * rows.length;
+        const columnContext = column.getContext('2d');
+        images.forEach((image, i) => {
+            if (image) columnContext?.drawImage(image, 0, i * size, size, size);
+        });
+
+        canvas.getContext('2d')?.drawImage(column, 0, top, size, height, 0, 0, size, size);
+    }
+
+    /** One of Yandex's own tiles, or null where it has none. */
+    private getYandexTile(x: number, y: number, z: number): Promise<ImageBitmap | null> {
+        if (y < 0 || y >= 2 ** z) return Promise.resolve(null);
+
+        const url = L.Util.template(this.urlTemplate, { x, y, z });
+        let tile = this.tiles.get(url);
+        if (!tile) {
+            tile = fetchImage(url);
+            this.tiles.set(url, tile);
+            // A failed request must not be remembered as the tile's content.
+            tile.catch(() => this.tiles.delete(url));
+            if (this.tiles.size > MAX_KEPT_TILES) {
+                this.tiles.delete(this.tiles.keys().next().value!);
+            }
         }
-
-        try {
-            // Convert tile coordinates to geographic coordinates
-            const n = Math.pow(2, z);
-            const lng = (x / n) * 360 - 180;
-            const lat = (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / n))) * 180) / Math.PI;
-
-            // Convert between the two projection systems
-            const point3857 = proj4('EPSG:3857', [lng, lat]);
-            const point3395 = proj4('EPSG:3857', 'EPSG:3395', point3857);
-
-            // Calculate tile indices in Yandex projection
-            const earthRadius3395 = 6378137.0;
-            const earthCircumference3395 = 2 * Math.PI * earthRadius3395;
-            const metersPerPixel3395 = earthCircumference3395 / (256 * Math.pow(2, z));
-
-            const tileSize = 256;
-            const xPixel3395 = (point3395[0] + earthCircumference3395 / 2) / metersPerPixel3395;
-            const yPixel3395 = (earthCircumference3395 / 2 - point3395[1]) / metersPerPixel3395;
-
-            x = Math.floor(xPixel3395 / tileSize);
-            y = Math.floor(yPixel3395 / tileSize);
-        } catch (error) {
-            console.error('Projection conversion error for Yandex:', error);
-            // In case of error, use original coordinates
-        }
-
-        return L.Util.template(this.urlTemplate, { x, y, z });
+        return tile;
     }
 }
 
-/**
- * Helper function to create a YandexTileLayer instance
- *
- * @param urlTemplate - The URL template for Yandex tiles
- * @param options - Additional options for the TileLayer
- * @returns A new YandexTileLayer instance
- */
-export function createYandexTileLayer(
-    urlTemplate: string,
-    options?: YandexTileLayerOptions
-): YandexTileLayer {
-    return new YandexTileLayer(urlTemplate, options);
+async function fetchImage(url: string): Promise<ImageBitmap | null> {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    // Yandex answers 204 No Content where there is no coverage.
+    return response.status === 204 ? null : createImageBitmap(await response.blob());
 }
