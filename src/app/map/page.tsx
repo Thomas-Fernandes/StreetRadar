@@ -24,16 +24,13 @@ import {
 
 // Map page specific metadata
 export const metadata: Metadata = {
-    title: 'StreetRadar - Interactive Map',
-    description:
-        'Explore worldwide Street View coverage from Google, Bing, Yandex and Apple. Click anywhere to find available panoramas and discover street-level imagery around the world.',
-    keywords:
-        'street view, google maps, bing streetside, yandex panoramas, apple look around, coverage map, panoramas',
+    title: 'Interactive Map',
+    description: `Explore worldwide street-level imagery from ${listProviderNames()}. Click anywhere to find the panoramas available there.`,
+    keywords: ['street view', 'coverage map', 'panoramas', ...ENABLED_PROVIDERS.map((p) => p.name)],
     alternates: { canonical: '/map' },
     openGraph: {
         title: 'StreetRadar - Interactive Street View Coverage Map',
-        description:
-            'Discover Street View coverage worldwide. Find panoramas from Google, Bing, Yandex and Apple in one place.',
+        description: `Find panoramas from ${listProviderNames()} in one place.`,
         type: 'website',
     },
 };

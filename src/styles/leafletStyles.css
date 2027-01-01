@@ -177,7 +177,9 @@
 .basemap-selector {
     position: absolute;
     left: 10px;
-    bottom: 35px;
+    /* Clears the attribution, which wraps to several lines on a phone. Its height
+       is measured in mapContainer.tsx. */
+    bottom: calc(var(--attribution-height, 21px) + 14px);
     z-index: 1000;
     background-color: var(--sr-background);
     border-radius: 8px;
@@ -190,6 +192,7 @@
 
 /* Updated header style to match control-panel-header */
 .basemap-selector-header {
+    width: 100%;
     padding: 10px 15px;
     display: flex;
     align-items: center;
@@ -205,14 +208,20 @@
 .basemap-options {
     max-height: 0;
     overflow: hidden;
-    transition: max-height 0.3s ease;
+    /* Keeps the keyboard out of the options while they are closed */
+    visibility: hidden;
+    transition:
+        max-height 0.3s ease,
+        visibility 0.3s;
 }
 
 .basemap-selector.open .basemap-options {
     max-height: 200px;
+    visibility: visible;
 }
 
 .basemap-option {
+    width: 100%;
     padding: 10px 15px;
     display: flex;
     align-items: center;
@@ -295,6 +304,7 @@
 }
 
 .control-panel-header {
+    width: 100%;
     font-size: 16px;
     font-weight: 700;
     color: var(--sr-primary, #9b4434);
@@ -331,6 +341,16 @@
     padding: 0 16px;
     max-height: 0;
     opacity: 0;
+    /* Keeps the keyboard out of the layers while they are folded away */
+    visibility: hidden;
+}
+
+/* Drawn inside, because these panels clip whatever overflows them */
+.control-panel-header:focus-visible,
+.basemap-selector-header:focus-visible,
+.basemap-option:focus-visible {
+    outline: 2px solid var(--sr-primary);
+    outline-offset: -3px;
 }
 
 /* Custom scrollbar styling for controls container */
@@ -433,6 +453,8 @@
     justify-content: center !important;
     position: relative !important;
     transition: all 0.2s ease !important;
+    /* Without this a finger on the cat scrolls the page instead of dragging it */
+    touch-action: none;
 }
 
 .pegcat-button:hover {
@@ -460,6 +482,9 @@
     display: flex;
     align-items: center;
     justify-content: center;
+    /* The image is replaced when a drag starts. The gesture has to begin on the
+       button, which stays, or a touch drag would lose its target. */
+    pointer-events: none;
 }
 
 .pegcat-button-tooltip {

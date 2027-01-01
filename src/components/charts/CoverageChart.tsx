@@ -24,6 +24,7 @@ import {
 import { Line } from 'react-chartjs-2';
 import 'chartjs-adapter-date-fns';
 import { ChartFilters } from './ChartControls';
+import { formatCountry, monthKey } from '@/lib/coverageData';
 
 // Register Chart.js components
 ChartJS.register(
@@ -112,8 +113,7 @@ const CoverageChart: React.FC<CoverageChartProps> = ({
         const groupedByDate: { [key: string]: { [country: string]: number } } = {};
 
         filteredData.forEach((item) => {
-            const date = new Date(item.year, item.month - 1, 1);
-            const dateKey = date.toISOString().substring(0, 7); // YYYY-MM format
+            const dateKey = monthKey(item.year, item.month);
             const countryKey = item.country;
 
             if (!groupedByDate[dateKey]) {
@@ -161,7 +161,7 @@ const CoverageChart: React.FC<CoverageChartProps> = ({
             });
 
             return {
-                label: country.charAt(0).toUpperCase() + country.slice(1),
+                label: formatCountry(country),
                 data: countryData,
                 backgroundColor:
                     colors.countries[index] || colors.countries[colors.countries.length - 1],
@@ -177,7 +177,7 @@ const CoverageChart: React.FC<CoverageChartProps> = ({
                 pointBorderWidth: 2,
                 // Store all countries info for custom legend
                 allCountries: allCountries.map((country) => ({
-                    name: country.charAt(0).toUpperCase() + country.slice(1),
+                    name: formatCountry(country),
                     total: countryTotals[country],
                 })),
             };
@@ -191,7 +191,7 @@ const CoverageChart: React.FC<CoverageChartProps> = ({
             datasets,
             // Store all countries for custom legend
             allCountriesData: allCountries.map((country) => ({
-                name: country.charAt(0).toUpperCase() + country.slice(1),
+                name: formatCountry(country),
                 total: countryTotals[country],
             })),
         };
@@ -419,7 +419,13 @@ const CoverageChart: React.FC<CoverageChartProps> = ({
                     marginBottom: showLegend ? '12px' : 0,
                 }}
             >
-                {chartData && <Line data={chartData} options={options} />}
+                {chartData && (
+                    <Line
+                        data={chartData}
+                        options={options}
+                        aria-label="Area chart of coverage over time, by country"
+                    />
+                )}
             </div>
 
             {/* Custom scrollable legend showing all countries */}

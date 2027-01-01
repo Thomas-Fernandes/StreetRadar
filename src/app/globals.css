@@ -64,10 +64,8 @@ body {
     padding: 0 var(--sr-gutter);
 }
 
-a {
-    text-decoration: none;
-    color: inherit;
-}
+/* There is no `a { color: inherit }` here either, for the same reason: preflight
+   does it, and out here it beat `text-white` and `text-primary` on every link. */
 
 .map-image {
     width: 100%;

@@ -31,12 +31,6 @@ export const metadata: Metadata = {
 
 const upcomingFeatures = [
     {
-        icon: '🍎',
-        title: 'Apple Look Around Coverage',
-        description:
-            'Comprehensive analysis of Apple Look Around availability, including kilometers covered and panorama count by country and region.',
-    },
-    {
         icon: '🌍',
         title: 'Global Statistics',
         description:
