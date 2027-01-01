@@ -7,6 +7,7 @@ import { CHUNK_BYTES, TILE_ARCHIVES, type TileArchive, chunkCount, chunkKey } fr
 const archive: TileArchive = {
     id: 'test0-0000',
     size: 2 * CHUNK_BYTES + 100,
+    maxZoom: 0,
 };
 
 /** A byte whose value depends on its position in the archive. */

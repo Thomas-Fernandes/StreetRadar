@@ -128,6 +128,8 @@ export class JaPMTilesLayer extends L.TileLayer {
 export function createJaPMTilesLayer(options?: JaPMTilesLayerOptions): JaPMTilesLayer {
     return new JaPMTilesLayer({
         maxZoom: 19,
+        // Without this the layer vanishes past the archive's last zoom level.
+        maxNativeZoom: TILE_ARCHIVES.ja.maxZoom,
         opacity: 0.9,
         pane: 'overlayPane',
         ...options,

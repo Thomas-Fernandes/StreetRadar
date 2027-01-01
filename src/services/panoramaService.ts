@@ -9,6 +9,7 @@ import L from 'leaflet';
 import { StreetViewDetectionCanvas, StreetViewDetectionResult } from './streetViewDetectionCanvas';
 import { AppleLookAroundService } from './appleLookAroundService';
 import { NaverStreetViewService } from './naverStreetViewService';
+import type { LayerSlug } from '@/lib/mapUrlState';
 
 /**
  * Interface for detection options
@@ -34,7 +35,7 @@ export class PanoramaService {
     static async detectPanoramasAt(
         map: L.Map,
         latlng: L.LatLng,
-        activeProviders: string[],
+        activeProviders: LayerSlug[],
 
         _options: PanoramaDetectionOptions = { method: 'canvas' }
     ): Promise<StreetViewDetectionResult[]> {

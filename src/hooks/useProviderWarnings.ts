@@ -24,10 +24,7 @@ export const PROVIDER_WARNINGS = {
     appleLookAround: {
         title: 'Apple Look Around — Beta Feature',
         body: 'Apple Look Around support is currently in beta. Known issues:',
-        caveats: [
-            'Maximum zoom level: 16',
-            'Map matching contains errors for Canada, Spain, and Italy',
-        ],
+        caveats: ['Map matching contains errors for Canada, Spain, and Italy'],
     },
 } as const;
 

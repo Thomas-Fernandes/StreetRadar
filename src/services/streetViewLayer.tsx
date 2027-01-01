@@ -23,6 +23,7 @@ import { createYandexTileLayer } from './yandexTileLayer';
 import { createJaPMTilesLayer } from './jaPMTilesLayer';
 import { createApplePMTilesLayer } from './applePMTilesLayerNew';
 import { createNaverPMTilesLayer } from './naverPMTilesLayerNew';
+import type { CoverageLayer } from './streetViewDetectionCanvas';
 
 /**
  * Properties for the StreetViewLayer component
@@ -70,7 +71,7 @@ const StreetViewLayer: React.FC<StreetViewLayerProps> = ({ map, provider, visibl
         if (!map) return;
 
         // Variable to store the reference to the created layer
-        let tileLayer: L.TileLayer | L.GridLayer | null = null;
+        let tileLayer: CoverageLayer | null = null;
 
         // Get attribution for this provider
         const attribution = getAttribution(provider);
@@ -79,7 +80,10 @@ const StreetViewLayer: React.FC<StreetViewLayerProps> = ({ map, provider, visibl
         if (visible) {
             switch (provider) {
                 case 'google':
+                    // crossOrigin on the three remote layers: click detection reads
+                    // the tiles' pixels, which needs them loaded with CORS.
                     tileLayer = L.tileLayer(StreetViewService.getGoogleStreetViewTileUrl(), {
+                        crossOrigin: true,
                         maxZoom: 19,
                         opacity: 0.9,
                         pane: 'overlayPane',
@@ -89,6 +93,7 @@ const StreetViewLayer: React.FC<StreetViewLayerProps> = ({ map, provider, visibl
                 case 'bing':
                     // Use our custom TileLayer for Bing that handles quadkeys
                     tileLayer = createBingTileLayer(StreetViewService.getBingStreetsideTileUrl(), {
+                        crossOrigin: true,
                         maxZoom: 19,
                         opacity: 0.9,
                         pane: 'overlayPane',
@@ -99,6 +104,7 @@ const StreetViewLayer: React.FC<StreetViewLayerProps> = ({ map, provider, visibl
                     tileLayer = createYandexTileLayer(
                         StreetViewService.getYandexPanoramasTileUrl(),
                         {
+                            crossOrigin: true,
                             maxZoom: 19,
                             opacity: 0.9,
                             pane: 'overlayPane',
@@ -154,6 +160,8 @@ const StreetViewLayer: React.FC<StreetViewLayerProps> = ({ map, provider, visibl
 
             // Add layer to map if it was created
             if (tileLayer) {
+                // Lets click detection find this provider's tiles.
+                tileLayer.provider = provider;
                 tileLayer.addTo(map);
             }
         }
